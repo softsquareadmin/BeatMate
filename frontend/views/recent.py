@@ -40,6 +40,9 @@ def render():
             },
         )
         if st.button("Refresh sessions"):
+            for key in list(st.session_state):
+                if key.startswith(("report_payload:", "conversation_payload:")) or key.endswith(":pdf_bytes"):
+                    del st.session_state[key]
             st.rerun()
         if rows:
             st.dataframe(
@@ -50,9 +53,10 @@ def render():
                         "Store": r["store"],
                         "Configuration": r["configuration_name"],
                         "Recording date": r["recording_date"][:10],
-                        "Duration (s)": round(r["duration_seconds"] or 0, 1),
+                        "Duration (s)": round(r["duration_seconds"], 1) if r["duration_seconds"] is not None else None,
                         "Status": STAGES.get(r["status"], r["status"]),
-                        "Score (%)": (r.get("latest_run") or {}).get("overall_score"),
+                        "Visit outcome": (r.get("latest_successful_run") or {}).get("visit_outcome"),
+                        "Score (%)": (r.get("latest_successful_run") or r.get("latest_run") or {}).get("overall_score"),
                         "Test": r["is_test"],
                     }
                     for r in rows
@@ -95,6 +99,7 @@ def render():
         run_id = st.selectbox(
             "Analysis run history",
             [r["id"] for r in runs],
+            index=next((i for i, r in enumerate(runs) if r["status"] == "completed"), 0),
             format_func=lambda rid: next(
                 f"{r['created_at'][:16]} · {r['config_snapshot']['name']} · {r['status']}"
                 for r in runs

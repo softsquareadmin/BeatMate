@@ -123,6 +123,7 @@ class EvidenceRow(Identity, Base):
     model_alias: Mapped[str] = mapped_column(String(200))
     provider_model: Mapped[str | None] = mapped_column(String(300))
     prompt_version: Mapped[str] = mapped_column(String(80))
+    schema_version: Mapped[str] = mapped_column(String(20), default="1.0", server_default="1.0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -152,6 +153,8 @@ class TranscriptRow(Identity, Base):
 
 class AnalysisRun(Identity, Base):
     __tablename__ = "analysis_runs"
+    __table_args__ = (Index("ix_analysis_runs_visit_outcome", "visit_outcome", postgresql_where=text("status = 'completed'")),)
+    __table_args__ = (Index("ix_analysis_runs_visit_outcome", "visit_outcome", postgresql_where=text("status = 'completed'")),)
     session_id: Mapped[UUID] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
     configuration_id: Mapped[UUID] = mapped_column(ForeignKey("configurations.id"), index=True)
     configuration_version: Mapped[int | None] = mapped_column(Integer)
@@ -168,6 +171,13 @@ class AnalysisRun(Identity, Base):
     prompt_version: Mapped[str] = mapped_column(String(80), default="business-v1")
     status: Mapped[str] = mapped_column(String(40), default="queued", index=True)
     overall_score: Mapped[float | None] = mapped_column(Float)
+    analysis_schema_version: Mapped[str | None] = mapped_column(String(20))
+    analysis_policy_version: Mapped[int | None] = mapped_column(Integer)
+    analysis_policy_snapshot: Mapped[dict | None] = mapped_column(JSONB)
+    presentation_policy_version: Mapped[int | None] = mapped_column(Integer)
+    visit_outcome: Mapped[str | None] = mapped_column(String(50))
+    products_discussed_count: Mapped[int | None] = mapped_column(Integer)
+    products_accepted_count: Mapped[int | None] = mapped_column(Integer)
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

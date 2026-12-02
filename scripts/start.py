@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -10,6 +11,35 @@ from pathlib import Path
 from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_ports():
+    for port in (8000, 8501):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            try:
+                if os.name == "nt":
+                    probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                raise SystemExit(
+                    f"Port {port} is already in use. Stop the existing BeatMate instance "
+                    "with Ctrl+C in its terminal, then run python scripts/start.py again."
+                ) from None
+
+
+def stop_service(process):
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        # Windows venv python.exe can be a shim with a separate Python child.
+        # Terminating only the shim leaves the API/UI/worker running.
+        subprocess.run(
+            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    else:
+        process.terminate()
 
 
 def process_environment(values, allowed):
@@ -31,6 +61,7 @@ def process_environment(values, allowed):
 
 def main():
     argparse.ArgumentParser(description=__doc__).parse_args()
+    check_ports()
     values = dotenv_values(ROOT / ".env")
     sys.path.insert(0, str(ROOT))
     from backend.app.core.settings import Settings
@@ -66,6 +97,8 @@ def main():
                 "frontend/app.py",
                 "--server.address",
                 "127.0.0.1",
+                "--server.port",
+                "8501",
                 "--server.headless",
                 "true",
             ],
@@ -87,8 +120,7 @@ def main():
         print("Stopping local services.")
     finally:
         for _, process in reversed(processes):
-            if process.poll() is None:
-                process.terminate()
+            stop_service(process)
         for _, process in processes:
             try:
                 process.wait(timeout=10)

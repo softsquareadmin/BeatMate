@@ -17,6 +17,7 @@ from backend.app.models.entities import (
     AnalysisRun,
     AudioFile,
     Conversation,
+    EvidenceRow,
     ProcessingJob,
     ReportExport,
 )
@@ -134,13 +135,22 @@ def playback(session_id: UUID, db: Session = Depends(get_db)):
 def runs(session_id: UUID, db: Session = Depends(get_db)):
     owned(db, Conversation, session_id)
     return [
-        row_dict(row)
+        row_dict(row, exclude=("prompt_snapshot", "knowledge_snapshot", "settings_snapshot", "analysis_policy_snapshot", "supplementary_data"))
         for row in db.scalars(
             select(AnalysisRun)
             .where(AnalysisRun.session_id == session_id)
             .order_by(AnalysisRun.created_at.desc())
         )
     ]
+
+
+@router.get("/{session_id}/conversation")
+def conversation(session_id: UUID, db: Session = Depends(get_db)):
+    session = owned(db, Conversation, session_id)
+    stored = db.scalar(select(EvidenceRow).where(EvidenceRow.session_id == session.id))
+    if not stored:
+        raise AppError("Conversation is not ready yet", 409)
+    return {"schema_version": stored.schema_version, "package": stored.package}
 
 
 @router.post("/{session_id}/reanalyze", status_code=201)

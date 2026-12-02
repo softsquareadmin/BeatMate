@@ -177,6 +177,7 @@ CREATE TABLE IF NOT EXISTS conversation_evidence (
 	model_alias VARCHAR(200) NOT NULL, 
 	provider_model VARCHAR(300), 
 	prompt_version VARCHAR(80) NOT NULL, 
+	schema_version VARCHAR(20) DEFAULT '1.0' NOT NULL,
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	id UUID DEFAULT gen_random_uuid() NOT NULL, 
 	PRIMARY KEY (id), 
@@ -248,6 +249,13 @@ CREATE TABLE IF NOT EXISTS analysis_runs (
 	prompt_version VARCHAR(80) NOT NULL, 
 	status VARCHAR(40) NOT NULL, 
 	overall_score FLOAT, 
+	analysis_schema_version VARCHAR(20),
+	analysis_policy_version INTEGER,
+	analysis_policy_snapshot JSONB,
+	presentation_policy_version INTEGER,
+	visit_outcome VARCHAR(50),
+	products_discussed_count INTEGER,
+	products_accepted_count INTEGER,
 	error TEXT, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	completed_at TIMESTAMP WITH TIME ZONE, 
@@ -265,6 +273,8 @@ CREATE INDEX IF NOT EXISTS ix_analysis_runs_configuration_id ON analysis_runs (c
 CREATE INDEX IF NOT EXISTS ix_analysis_runs_session_id ON analysis_runs (session_id);
 
 CREATE INDEX IF NOT EXISTS ix_analysis_runs_status ON analysis_runs (status);
+
+CREATE INDEX IF NOT EXISTS ix_analysis_runs_visit_outcome ON analysis_runs (visit_outcome) WHERE status = 'completed';
 
 ALTER TABLE analysis_runs ENABLE ROW LEVEL SECURITY;
 

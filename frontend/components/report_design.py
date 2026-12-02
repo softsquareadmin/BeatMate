@@ -1,0 +1,83 @@
+"""Small escaped-HTML primitives around native, editable Streamlit controls."""
+
+from contextlib import contextmanager
+from html import escape
+
+import streamlit as st
+
+
+def text(value):
+    return escape(str(value)) if value is not None and value != "" else "—"
+
+
+def pill(value):
+    key = str(value or "unknown").lower().replace(" ", "_")
+    tone = (
+        "green"
+        if key in {"accepted", "matched", "resolved", "successful", "assessed", "eligible"}
+        else "red"
+        if key in {"rejected", "mismatch", "unresolved"}
+        else "amber"
+        if key in {"deferred", "partially_resolved"}
+        else "blue"
+    )
+    return f'<span class="bm-report-pill {tone}">{text(str(value or "Unknown").replace("_", " ").capitalize())}</span>'
+
+
+@contextmanager
+def card(title, key, subtitle=None):
+    with st.container(border=True, key="card_report_" + key):
+        st.markdown(
+            f'<div class="bm-report-card-head"><h3>{text(title)}</h3>'
+            + (f"<p>{text(subtitle)}</p>" if subtitle else "")
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+        yield
+
+
+def table(headers, rows):
+    head = "".join(f"<th>{text(value)}</th>" for value in headers)
+    body = "".join("<tr>" + "".join(f"<td>{value}</td>" for value in row) + "</tr>" for row in rows)
+    st.markdown(
+        f'<div class="bm-report-table"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def note(message):
+    st.markdown(f'<div class="bm-report-note">{text(message)}</div>', unsafe_allow_html=True)
+
+
+def empty(message):
+    st.markdown(f'<p class="bm-report-empty">{text(message)}</p>', unsafe_allow_html=True)
+
+
+def insight(title, description, extra=None):
+    st.markdown(
+        f'<div class="bm-report-insight"><strong>{text(title)}</strong>'
+        + (f"<p>{text(description)}</p>" if description else "")
+        + (f"<small>{text(extra)}</small>" if extra else "")
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def expandable_list(items, key, render, empty_text):
+    if not items:
+        empty(empty_text)
+        return
+    expanded = st.session_state.get("report_more:" + key, False)
+    for item in items if expanded else items[:3]:
+        render(item)
+    if len(items) > 3:
+        st.button(
+            "Show less" if expanded else f"Show more ({len(items) - 3})",
+            key="report_more_button:" + key,
+            on_click=_toggle_more,
+            args=(key,),
+        )
+
+
+def _toggle_more(key):
+    st.session_state["report_more:" + key] = not st.session_state.get("report_more:" + key, False)

@@ -17,7 +17,7 @@ import httpx
 import litellm
 from litellm.llms.custom_httpx.http_handler import HTTPHandler
 
-from backend.app.schemas.analysis import AnalysisResponse
+from backend.app.schemas.business_analysis import BusinessAnalysisResponse
 from backend.app.schemas.evidence import EvidencePackage
 
 
@@ -32,7 +32,7 @@ def main():
             assert "audio/" in encoded
             assert "segment_id" in encoded
         else:
-            assert "finding_id" in encoded and "criterion_id" in encoded
+            assert "product_id" in encoded and "criterion_id" in encoded
             assert "segment_ids" not in encoded and "related_finding_ids" not in encoded
         assert "schema" in encoded.lower()
         return httpx.Response(
@@ -88,9 +88,9 @@ def main():
         response_format={
             "type": "json_schema",
             "json_schema": {
-                "name": "AnalysisResponse",
+                "name": "BusinessAnalysisResponse",
                 "strict": True,
-                "schema": AnalysisResponse.model_json_schema(),
+                "schema": BusinessAnalysisResponse.model_json_schema(),
             },
         },
         max_tokens=1000,

@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
 from backend.app.core.analysis_policy import analysis_categories, analysis_modules
 
@@ -108,11 +108,16 @@ class Configuration(StrictModel):
 
     @model_validator(mode="before")
     @classmethod
-    def backend_analysis_scope(cls, value):
+    def backend_analysis_scope(cls, value, info: ValidationInfo):
         if isinstance(value, dict):
             # Read old saved drafts and snapshots without exposing their former
             # report preferences or accepting caller-selected modules/categories.
-            value = {**value, "modules": analysis_modules(), "categories": analysis_categories()}
+            policy = (info.context or {}).get("backend_policy")
+            value = {
+                **value,
+                "modules": policy["modules"] if policy else analysis_modules(),
+                "categories": policy["categories"] if policy else analysis_categories(),
+            }
             value.pop("report", None)
         return value
 
@@ -132,8 +137,8 @@ class Configuration(StrictModel):
         if not any(t.enabled for m in self.modules for t in m.topics):
             issues.append("Enable at least one analysis topic.")
         required = {
-            "scheme_outcomes": "undetermined",
-            "product_outcomes": "undecided",
+            "scheme_outcomes": "unknown",
+            "product_outcomes": "unknown",
             "visit_outcomes": "unknown",
         }
         for group, value in required.items():

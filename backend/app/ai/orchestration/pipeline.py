@@ -8,7 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.ai.prompts import audio_understanding, business_analysis
-from backend.app.ai.validation.results import overall_score, validate_analysis, validate_evidence
+from backend.app.ai.validation.business import validate_business
+from backend.app.ai.validation.results import validate_evidence
+from backend.app.core.analysis_policy import analysis_policy
 from backend.app.core.errors import AppError, LeaseLost
 from backend.app.integrations.litellm.client import LLMError, llm
 from backend.app.integrations.supabase.storage import Storage
@@ -26,9 +28,10 @@ from backend.app.models.entities import (
     utcnow,
 )
 from backend.app.repositories.jobs import fenced
-from backend.app.schemas.analysis import AnalysisResponse
+from backend.app.schemas.business_analysis import BusinessAnalysisResponse
 from backend.app.schemas.configuration import Configuration
 from backend.app.schemas.evidence import EvidencePackage
+from backend.app.services.business_report import business_metrics
 from backend.app.services.media import prepare_audio
 
 
@@ -105,16 +108,20 @@ class Pipeline:
                         row.status = status
                         db.commit()
 
-    def call(self, alias, stage, messages, schema, model, run_id, session_id, attempt):
+    def call(self, alias, stage, messages, schema, model, run_id, session_id, attempt, validator=None):
         started = time.monotonic()
         metrics = {}
         error = None
         try:
             parsed, metrics = self.llm.complete(alias, messages, schema, model["max_output_tokens"])
+            if validator:
+                parsed = validator(parsed)
             return parsed, metrics
         except Exception as exc:
             error = exc
-            metrics = getattr(exc, "metrics", {})
+            metrics = getattr(exc, "metrics", None) or metrics
+            if isinstance(exc, AppError) and not isinstance(exc, LLMError):
+                metrics["details"] = {**metrics.get("details", {}), "validation_failure": True}
             raise
         finally:
             with Session(self.engine) as db:
@@ -145,7 +152,14 @@ class Pipeline:
             session = db.get(Conversation, job.session_id)
             audio = db.scalar(select(AudioFile).where(AudioFile.session_id == session.id))
             evidence_row = db.scalar(select(EvidenceRow).where(EvidenceRow.session_id == session.id))
-            config = Configuration.model_validate(run.config_snapshot)
+            policy = run.analysis_policy_snapshot or analysis_policy()
+            config = Configuration.model_validate(run.config_snapshot, context={"backend_policy": policy})
+            run.config_snapshot = config.model_dump(mode="json")
+            run.analysis_policy_snapshot = policy
+            run.analysis_policy_version = policy["version"]
+            run.presentation_policy_version = policy["presentation_version"]
+            run.analysis_schema_version = "2.0"
+            run.prompt_version = business_analysis.PROMPT_VERSION
             metadata = {
                 "name": session.name,
                 "salesperson": session.salesperson,
@@ -223,23 +237,28 @@ class Pipeline:
         messages = business_analysis.messages(
             config.model_dump(mode="json"), package.model_dump(mode="json"), run.knowledge_snapshot, metadata
         )
-        self.save_prompt("pass2", messages, AnalysisResponse, model, audio)
+        self.save_prompt("pass2", messages, BusinessAnalysisResponse, model, audio)
         # A deliberately conservative bound catches large inputs without silent transcript truncation.
-        if len(json.dumps(messages).encode()) > model["capabilities"]["max_input_tokens"] * 2:
+        request_size = len(json.dumps({"messages": messages, "schema": BusinessAnalysisResponse.model_json_schema()}).encode())
+        if request_size > model["capabilities"]["max_input_tokens"] * 2:
             raise AppError(
                 "Evidence exceeds the selected reasoning model's context budget. Choose a larger-context deployment."
             )
         result, metrics = self.call(
-            alias, "pass2", messages, AnalysisResponse, model, run.id, session.id, job.attempt
+            alias, "pass2", messages, BusinessAnalysisResponse, model, run.id, session.id, job.attempt,
+            validator=lambda result: validate_business(result, config, run.knowledge_snapshot),
         )
         self.stage("calculating_scores")
-        validate_analysis(result, config)
-        score = overall_score(result.evaluations, config.criteria)
+        metrics_summary = business_metrics(result, config)
+        score = metrics_summary["overall_score"]
         self.stage("preparing_report")
         with Session(self.engine) as db:
             job = fenced(db, self.job_id, self.token)
             current = db.get(AnalysisRun, run.id)
             current.evidence_id, current.provider_model = evidence_id, metrics.get("provider_model")
+            current.visit_outcome = metrics_summary["visit_outcome"]
+            current.products_discussed_count = metrics_summary["products_discussed"]
+            current.products_accepted_count = metrics_summary["products_accepted"]
             current.overall_score, current.status, current.completed_at, current.error = (
                 score,
                 "completed",

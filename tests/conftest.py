@@ -6,6 +6,12 @@ import pytest
 from backend.app.schemas.analysis import AnalysisResponse
 from backend.app.schemas.evidence import EvidencePackage
 from backend.app.services.defaults import default_configuration
+from tests.fixtures.business import business_result
+
+
+@pytest.fixture
+def business_analysis(config):
+    return business_result(config)
 
 
 @pytest.fixture

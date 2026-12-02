@@ -22,17 +22,16 @@ def report_payload(config, analysis):
     }
 
 
-def test_server_policy_controls_scope_and_presentation(report_payload, monkeypatch):
+def test_frozen_policy_controls_scope_and_presentation(report_payload):
     policy = analysis_policy()
     policy["modules"][1]["include_in_report"] = False
     policy["modules"][0]["name"] = "Backend summary"
     policy["presentation"]["show_scores"] = False
     policy["presentation"]["show_finding_kind"] = False
-    monkeypatch.setattr(presentation_service, "analysis_policy", lambda: policy)
     definition = report_payload["run"]["config_snapshot"]
     definition["modules"][0]["name"] = "Ignored client title"
     definition["modules"][0]["include_in_report"] = False
-    presentation = presentation_service.report_presentation(definition, report_payload["analysis"], 75)
+    presentation = presentation_service.report_presentation(definition, report_payload["analysis"], 75, policy)
     assert presentation["sections"][0]["title"] == "Backend summary"
     assert "products" not in [section["id"] for section in presentation["sections"]]
     assert presentation["sections"][0]["findings"][0]["kind"] == ""
@@ -49,6 +48,16 @@ def test_exports_use_server_presentation_without_citations(report_payload):
     assert "related_finding_ids" not in data
     assert "evidence_provenance" not in data
     assert "report" not in report_payload["run"]["config_snapshot"]
+
+
+def test_original_legacy_topic_ids_survive_policy_changes(report_payload):
+    definition = report_payload["run"]["config_snapshot"]
+    definition["modules"][0]["topics"][0]["id"] = "overview.legacy"
+    definition["modules"][0]["topics"][0]["name"] = "Original legacy heading"
+    report_payload["analysis"]["findings"][0]["topic_id"] = "overview.legacy"
+    presentation = presentation_service.report_presentation(definition, report_payload["analysis"], None)
+    assert presentation["legacy"]
+    assert presentation["sections"][0]["findings"][0]["title"] == "Original legacy heading"
 
 
 @pytest.mark.parametrize("report_only", [True, False])

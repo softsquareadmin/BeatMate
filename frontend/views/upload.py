@@ -151,11 +151,10 @@ def render():
     )
     configurations = api.get("/configurations", params={"published_only": True})
     upload_controls(configurations)
-    with st.container(border=True, key="card_recording_results"):
-        section("Analysis results")
-        if st.session_state.get("upload_session:main"):
-            session_results(st.session_state["upload_session:main"])
-        else:
+    if st.session_state.get("upload_session:main"):
+        session_results(st.session_state["upload_session:main"])
+    else:
+        with st.container(border=True, key="card_recording_results"):
             hint("Your analysis will appear here after you upload a recording and select Analyze audio.")
 
 

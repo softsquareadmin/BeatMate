@@ -110,6 +110,10 @@ def test_incomplete_transcript_rejected(evidence):
 
 
 def test_findings_and_scores_do_not_require_citations(analysis, config):
+    # This test exercises the legacy findings contract.
+    for module in config.modules:
+        for topic in module.topics:
+            topic.type = "List of findings"
     analysis.findings[0].kind = "explicit"
     analysis.findings[1].kind = "recommendation"
     analysis.evaluations[0] = Evaluation(
@@ -190,4 +194,4 @@ def test_criterion_uses_only_evaluation_instructions(config, evidence):
     prompt = messages(payload, evidence.model_dump(), {"company": {}}, {})
     inputs = json.loads(prompt[1]["content"].split("\n", 1)[1])
     assert all("condition" not in criterion for criterion in inputs["criteria"])
-    assert inputs["criteria"][0]["rule"] == config.criteria[0].rule
+    assert inputs["criteria"][0]["instructions"] == config.criteria[0].rule

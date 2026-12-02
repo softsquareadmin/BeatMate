@@ -18,7 +18,7 @@ def snapshot(db, recording_date: date, territory=""):
     if not org:
         raise AppError("Active organization is missing. Run database/seed.sql in Supabase.", 503)
     products = [
-        r.data
+        {**r.data, "id": str(r.id)}
         for r in db.scalars(
             select(ProductRow).where(ProductRow.organization_id == org.id).order_by(ProductRow.id)
         )
@@ -34,7 +34,7 @@ def snapshot(db, recording_date: date, territory=""):
             continue
         if item.territory and (not territory or item.territory.casefold() != territory.casefold()):
             continue
-        schemes.append(row.data)
+        schemes.append({**row.data, "id": str(row.id)})
     return {
         "company": org.profile,
         "products": products,

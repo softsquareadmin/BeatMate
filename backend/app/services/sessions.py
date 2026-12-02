@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, text
 
+from backend.app.core.analysis_policy import analysis_policy
 from backend.app.core.errors import AppError
 from backend.app.core.settings import get_settings
 from backend.app.integrations.supabase.storage import Storage
@@ -55,7 +56,8 @@ def new_run(db, session, configuration_id, allow_draft=False):
         if not version:
             raise AppError("Publish the analysis configuration before processing a recording")
         definition = version.definition
-    configuration = Configuration.model_validate(definition)
+    policy = analysis_policy()
+    configuration = Configuration.model_validate(definition, context={"backend_policy": policy})
     definition = configuration.model_dump(mode="json")
     issues = configuration.publish_issues()
     if issues:
@@ -71,6 +73,11 @@ def new_run(db, session, configuration_id, allow_draft=False):
         ),
         settings_snapshot=settings.model_dump(),
         model_alias=settings.reasoning_model,
+        analysis_schema_version="2.0",
+        analysis_policy_version=policy["version"],
+        analysis_policy_snapshot=policy,
+        presentation_policy_version=policy["presentation_version"],
+        prompt_version="business-v4",
     )
     db.add(run)
     db.flush()
@@ -81,30 +88,29 @@ def new_run(db, session, configuration_id, allow_draft=False):
 
 
 def session_payload(db, session):
-    run = db.scalar(
-        select(AnalysisRun)
+    # Select scalar summaries only: list rows must not load prompt/knowledge JSON.
+    run = db.execute(
+        select(
+            AnalysisRun.id, AnalysisRun.status, AnalysisRun.created_at,
+            AnalysisRun.overall_score, AnalysisRun.visit_outcome,
+            AnalysisRun.products_discussed_count, AnalysisRun.products_accepted_count,
+            AnalysisRun.config_snapshot["name"].astext.label("configuration_name"),
+        )
         .where(AnalysisRun.session_id == session.id)
         .order_by(AnalysisRun.created_at.desc())
         .limit(1)
-    )
-    audio = db.scalar(select(AudioFile).where(AudioFile.session_id == session.id))
+    ).mappings().first()
+    successful = {key: run[key] for key in ("id", "overall_score", "visit_outcome")} if run and run["status"] == "completed" else db.execute(
+        select(AnalysisRun.id, AnalysisRun.overall_score, AnalysisRun.visit_outcome)
+        .where(AnalysisRun.session_id == session.id, AnalysisRun.status == "completed")
+        .order_by(AnalysisRun.created_at.desc()).limit(1)
+    ).mappings().first()
+    duration = db.scalar(select(AudioFile.duration_seconds).where(AudioFile.session_id == session.id))
     data = row_dict(session, exclude=("request_fingerprint", "idempotency_key"))
-    data["duration_seconds"] = audio.duration_seconds if audio else None
-    data["latest_run"] = (
-        row_dict(
-            run,
-            exclude=(
-                "config_snapshot",
-                "knowledge_snapshot",
-                "settings_snapshot",
-                "prompt_snapshot",
-                "supplementary_data",
-            ),
-        )
-        if run
-        else None
-    )
-    data["configuration_name"] = run.config_snapshot["name"] if run else None
+    data["duration_seconds"] = duration
+    data["latest_run"] = dict(run) if run else None
+    data["latest_successful_run"] = dict(successful) if successful else None
+    data["configuration_name"] = run["configuration_name"] if run else None
     return data
 
 

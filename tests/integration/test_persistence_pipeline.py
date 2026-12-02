@@ -148,10 +148,10 @@ def test_idempotent_upload_and_consent(db, config, wav_bytes, monkeypatch):
 
 
 def test_two_pass_retry_reuses_evidence_and_preserves_previous_reports(
-    db, pg_engine, config, evidence, analysis, wav_bytes, monkeypatch
+    db, pg_engine, config, evidence, business_analysis, wav_bytes, monkeypatch
 ):
     session, metadata, _ = prepare(db, config, wav_bytes, monkeypatch)
-    llm = TestModeLLM(evidence, analysis, fail_pass2=True)
+    llm = TestModeLLM(evidence, business_analysis, fail_pass2=True)
     job_id, token = claim(db, 120)
     pipeline = Pipeline(pg_engine, job_id, token, llm_client=llm, storage_factory=TestModeStorage)
     with pytest.raises(LLMError) as error:
@@ -171,7 +171,10 @@ def test_two_pass_retry_reuses_evidence_and_preserves_previous_reports(
     run_id = job.run_id
     assert db.get(AnalysisRun, run_id).status == "completed"
     assert db.scalar(select(func.count()).select_from(AIUsage)) == 3
-    assert db.get(AnalysisRun, run_id).overall_score is None
+    assert db.get(AnalysisRun, run_id).overall_score == 70
+    assert db.get(AnalysisRun, run_id).products_accepted_count == 1
+    assert db.get(AnalysisRun, run_id).analysis_schema_version == "2.0"
+    assert db.get(AnalysisRun, run_id).analysis_policy_snapshot["version"] == 2
     previous_report = deepcopy(db.get(AnalysisResult, run_id).response)
     reanalysis = sessions.reanalyze(db, session["id"], metadata["configuration_id"], str(uuid4()))
     reservation = claim(db, 120)
@@ -183,7 +186,8 @@ def test_two_pass_retry_reuses_evidence_and_preserves_previous_reports(
     report = report_data(db, session["id"], run_id)
     assert "evidence" not in report
     assert "report" not in report["run"]["config_snapshot"]
-    assert report["presentation"]["sections"]
+    assert len(report["presentation"]["tabs"]) == 7
+    assert report["presentation"]["metrics"]["products_discussed"] == 4
     assert "segment_ids" not in str(report["analysis"])
     assert export_pdf(report).startswith(b"%PDF")
     assert b"TEST MODE" in export_json(report)

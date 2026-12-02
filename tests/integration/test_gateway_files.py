@@ -32,10 +32,10 @@ class ProviderFileTestLLM(TestModeLLM):
 
 
 def test_managed_audio_file_is_tracked_and_cleaned(
-    db, pg_engine, config, evidence, analysis, wav_bytes, monkeypatch
+    db, pg_engine, config, evidence, business_analysis, wav_bytes, monkeypatch
 ):
     prepare(db, config, wav_bytes, monkeypatch)
-    llm = ProviderFileTestLLM(evidence, analysis)
+    llm = ProviderFileTestLLM(evidence, business_analysis)
     reservation = claim(db, 120)
     Pipeline(pg_engine, *reservation, llm_client=llm, storage_factory=TestModeStorage).process()
     assert len(llm.uploads) == 1

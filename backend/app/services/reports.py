@@ -9,9 +9,10 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from sqlalchemy import select
 
 from backend.app.core.errors import AppError
-from backend.app.models.entities import AnalysisResult, AnalysisRun, Conversation
+from backend.app.models.entities import AnalysisResult, AnalysisRun, AudioFile, Conversation
 from backend.app.repositories.common import owned, row_dict
 from backend.app.schemas.analysis import AnalysisResponse
+from backend.app.schemas.business_analysis import BusinessAnalysisResponse
 from backend.app.services.report_presentation import report_presentation
 
 
@@ -24,14 +25,24 @@ def report_data(db, session_id, run_id):
     if not result:
         raise AppError("Report is not ready yet", 409)
     # Normalization also removes retired citation fields from historical results.
-    analysis = AnalysisResponse.model_validate(result.response).model_dump(mode="json")
-    run_data = row_dict(run, exclude=("prompt_snapshot", "settings_snapshot", "supplementary_data", "evidence_id"))
+    schema = BusinessAnalysisResponse if result.response.get("schema_version") == "2.0" else AnalysisResponse
+    analysis = schema.model_validate(result.response).model_dump(mode="json")
+    run_data = row_dict(run, exclude=("prompt_snapshot", "settings_snapshot", "supplementary_data", "evidence_id", "knowledge_snapshot", "analysis_policy_snapshot"))
     run_data["config_snapshot"] = {k: v for k, v in run.config_snapshot.items() if k != "report"}
+    audio = db.scalar(select(AudioFile).where(AudioFile.session_id == session.id))
+    presentation = report_presentation(run.config_snapshot, analysis, run.overall_score,
+                                       run.analysis_policy_snapshot, run.knowledge_snapshot)
+    presentation["metadata"] = {
+        "store": session.store, "salesperson": session.salesperson,
+        "recording_date": session.recording_date.isoformat(),
+        "duration_seconds": audio.duration_seconds if audio else None,
+        "configuration_name": run.config_snapshot["name"],
+    }
     return {
         "session": row_dict(session, exclude=("idempotency_key", "request_fingerprint")),
         "run": run_data,
         "analysis": analysis,
-        "presentation": report_presentation(run.config_snapshot, analysis, run.overall_score),
+        "presentation": presentation,
     }
 
 
@@ -40,6 +51,10 @@ def export_json(report):
 
 
 def export_pdf(report):
+    if report["presentation"].get("schema_version") == "2.0":
+        from backend.app.services.report_export import business_pdf
+
+        return business_pdf(report)
     stream = io.BytesIO()
     styles = getSampleStyleSheet()
     styles["Title"].textColor = colors.HexColor("#082A62")
