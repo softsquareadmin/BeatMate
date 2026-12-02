@@ -30,9 +30,6 @@ def company_profile():
         )
         aliases = st.text_input("Company / brand aliases (comma-separated)", ", ".join(data["aliases"]))
         context = st.text_area("Business context", data["context"], height=140)
-        hint(
-            "Use known business context and catalogue records to resolve brands; ownership is never inferred from speaker role alone."
-        )
         if st.form_submit_button("Save company profile", type="primary"):
             api.put(
                 "/knowledge/company",
@@ -140,14 +137,14 @@ def delete_dialog(kind, row):
         success("Record deleted.")
 
 
-@st.dialog("Import products CSV")
-def import_products_dialog():
+@st.dialog("Import CSV")
+def import_csv_dialog(kind):
     st.caption("Use exported column headings. List fields use | separators. Imports append rows atomically.")
-    file = st.file_uploader("CSV file", type=["csv"], key="csv:products")
-    if st.button("Import records", disabled=not file, key="import:products"):
+    file = st.file_uploader("CSV file", type=["csv"], key="csv:" + kind)
+    if st.button("Import records", disabled=not file, key="import:" + kind):
         try:
             result = api.post(
-                "/knowledge/products/csv/import",
+                f"/knowledge/{kind}/csv/import",
                 files={"file": (file.name, file.getvalue(), "text/csv")},
             )
             success(f"Imported {result['imported']} records.")
@@ -155,42 +152,47 @@ def import_products_dialog():
             st.error(str(error))
 
 
-def products_table(rows):
-    widths = [1, 1.4, 1.2, 1.5, 2.2, 0.55, 0.55]
-    with st.container(key="products_table"):
-        with st.container(key="products_header"):
+def catalogue_table(rows, kind):
+    is_product = kind == "products"
+    singular = "product" if is_product else "scheme"
+    fields = ["sku", "name", "brand", "packs", "aliases"] if is_product else [
+        "name", "product", "scheme_type", "terms", "start_date", "end_date", "territory", "eligibility"
+    ]
+    widths = [1, 1.4, 1.2, 1.5, 2.2, 0.55, 0.55] if is_product else [
+        1.3, 1.1, 1, 2, 1, 1, 1, 1.4, 0.55, 0.55
+    ]
+    with st.container(key=kind + "_table"):
+        with st.container(key=kind + "_header"):
             for cell, label in zip(
-                st.columns([*widths[:5], sum(widths[5:])]),
-                ["sku", "name", "brand", "packs", "aliases", "actions"],
+                st.columns([*widths[:-2], sum(widths[-2:])]),
+                [*fields, "actions"],
                 strict=True,
             ):
                 cell.markdown(escape(label))
         for row in rows:
             data = row["data"]
-            with st.container(key="product_row_" + row["id"]):
+            with st.container(key=singular + "_row_" + row["id"]):
                 cells = st.columns(widths)
-                for cell, field in zip(cells[:3], ["sku", "name", "brand"], strict=True):
-                    cell.markdown(
-                        '<div class="bm-product-cell">' + escape(data.get(field, "")) + "</div>",
-                        unsafe_allow_html=True,
-                    )
-                for cell, field in zip(cells[3:5], ["packs", "aliases"], strict=True):
-                    tags = " ".join(
-                        '<span class="bm-product-tag">' + escape(value) + "</span>"
-                        for value in data.get(field, [])
-                    )
-                    cell.markdown('<div class="bm-product-cell">' + tags + "</div>", unsafe_allow_html=True)
-                if cells[5].button(
-                    "", icon=":material/edit:", key="edit_product:" + row["id"], help="Edit " + row["name"]
+                for cell, field in zip(cells[:-2], fields, strict=True):
+                    if is_product and field in ("packs", "aliases"):
+                        content = " ".join(
+                            '<span class="bm-product-tag">' + escape(value) + "</span>"
+                            for value in data.get(field, [])
+                        )
+                    else:
+                        content = escape(str(data.get(field) or ""))
+                    cell.markdown('<div class="bm-product-cell">' + content + "</div>", unsafe_allow_html=True)
+                if cells[-2].button(
+                    "", icon=":material/edit:", key="edit_" + singular + ":" + row["id"], help="Edit " + row["name"]
                 ):
-                    product_dialog(row)
-                if cells[6].button(
+                    (product_dialog if is_product else scheme_dialog)(row)
+                if cells[-1].button(
                     "",
                     icon=":material/delete:",
-                    key="delete_product:" + row["id"],
+                    key="delete_" + singular + ":" + row["id"],
                     help="Delete " + row["name"],
                 ):
-                    delete_dialog("products", row)
+                    delete_dialog(kind, row)
 
 
 def catalogue(kind):
@@ -201,63 +203,22 @@ def catalogue(kind):
         else "Maintain approved offers and their effective dates.",
     )
     rows = api.get(f"/knowledge/{kind}")
-    if is_product:
-        add, import_csv, export_csv = st.columns([1, 1.4, 1.4])
-        if add.button("+ Add product", type="primary"):
-            product_dialog()
-        if import_csv.button("Import CSV", use_container_width=True):
-            import_products_dialog()
-        export_csv.download_button(
-            "Export CSV",
-            api.get("/knowledge/products/csv/export", binary=True),
-            file_name="products.csv",
-            mime="text/csv",
-            use_container_width=True,
-        )
-        if rows:
-            products_table(rows)
-        else:
-            hint("No products yet. Add a product or import a CSV.")
-        return
-    c1, c2 = st.columns([1, 1])
-    if c1.button("＋ Add product" if is_product else "＋ Add scheme", type="primary"):
+    add, import_csv, export_csv = st.columns([1, 1.4, 1.4])
+    if add.button("＋ Add product" if is_product else "＋ Add scheme", type="primary"):
         (product_dialog if is_product else scheme_dialog)()
-    c2.download_button(
+    if import_csv.button("Import CSV", use_container_width=True):
+        import_csv_dialog(kind)
+    export_csv.download_button(
         "Export CSV",
         api.get(f"/knowledge/{kind}/csv/export", binary=True),
         file_name=f"{kind}.csv",
         mime="text/csv",
         use_container_width=True,
     )
-    with st.expander("Import CSV"):
-        st.caption(
-            "Use exported column headings. List fields use | separators. Imports append rows atomically."
-        )
-        file = st.file_uploader("CSV file", type=["csv"], key="csv:" + kind)
-        if st.button("Import records", disabled=not file, key="import:" + kind):
-            result = api.post(
-                f"/knowledge/{kind}/csv/import", files={"file": (file.name, file.getvalue(), "text/csv")}
-            )
-            success(f"Imported {result['imported']} records.")
-    if not rows:
-        hint("No records yet. Add a record or import a CSV.")
+    if rows:
+        catalogue_table(rows, kind)
     else:
-        st.dataframe([{**row["data"]} for row in rows], use_container_width=True, hide_index=True)
-        selected_id = st.selectbox(
-            "Select record to edit or remove",
-            [r["id"] for r in rows],
-            format_func=lambda rid: next(
-                r["name"] + (" · " + r["data"].get("sku", "") if r["data"].get("sku") else "")
-                for r in rows
-                if r["id"] == rid
-            ),
-        )
-        row = next(r for r in rows if r["id"] == selected_id)
-        c1, c2 = st.columns(2)
-        if c1.button("Edit selected record", use_container_width=True):
-            (product_dialog if is_product else scheme_dialog)(row)
-        if c2.button("Remove selected record", use_container_width=True):
-            delete_dialog(kind, row)
+        hint("No products yet. Add a product or import a CSV." if is_product else "No records yet. Add a record or import a CSV.")
 
 
 def render():
@@ -265,7 +226,6 @@ def render():
     left, right = st.columns([1, 3.35], gap="medium")
     with left, st.container(key="knowledge_sidebar"), st.container(border=True, key="card_knowledge_sidebar"):
         st.caption("BUSINESS KNOWLEDGE")
-        st.caption("Shared across configurations")
         st.session_state.setdefault("knowledge_section", SECTIONS[0])
         for item in SECTIONS:
             if st.button(

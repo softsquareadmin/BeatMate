@@ -96,21 +96,37 @@ def render_scoring(draft, prefix):
             st.rerun()
     for criterion in list(draft["criteria"]):
         cp = prefix + "criterion:" + criterion["id"]
-        with st.expander(criterion["name"] + f" · {criterion['weight']:g}%", expanded=False):
+        item = st.container(key="criterion_item_" + cp)
+        with item.container(key="criterion_remove_" + cp):
+            if st.button("×", key=cp + "remove", help="Remove criterion: " + criterion["name"]):
+                draft["criteria"].remove(criterion)
+                st.rerun()
+        with item.expander(criterion["name"] + f" · {criterion['weight']:g}%", expanded=False):
             name_column, weight_column = st.columns(2)
             criterion["name"] = name_column.text_input("Criterion name", criterion["name"], key=cp + "name")
             criterion["weight"] = weight_column.number_input(
-                "Weight (%)", 0.0, 100.0, float(criterion["weight"]), step=1.0, key=cp + "weight"
+                "Weight (%)", 0.0, 100.0, float(criterion["weight"]), step=1.0, format="%.2f", key=cp + "weight"
             )
-            criterion["rule"] = st.text_area("Evaluation instructions", criterion["rule"], key=cp + "rule")
+            criterion["rule"] = st.text_area(
+                "Evaluation instructions", criterion["rule"], height=84, key=cp + "rule"
+            )
             section("Scoring rubric · 0–10", level=3)
-            for band in criterion["rubric"]:
-                band["description"] = st.text_area(
-                    band["range"], band["description"], key=cp + "band:" + band["range"]
-                )
-            if st.button("Remove criterion", key=cp + "remove"):
-                draft["criteria"].remove(criterion)
-                st.rerun()
+            with st.container(key="rubric_table_" + cp):
+                with st.container(key="rubric_header_" + cp):
+                    score, description = st.columns([1, 4.5], gap="small")
+                    score.markdown("**Score**")
+                    description.markdown("**Description**")
+                for band in criterion["rubric"]:
+                    with st.container(key="rubric_row_" + cp + band["range"]):
+                        score, description = st.columns([1, 4.5], gap="small", vertical_alignment="center")
+                        score.markdown(band["range"])
+                        band["description"] = description.text_area(
+                            "Description for score " + band["range"],
+                            band["description"],
+                            height=68,
+                            label_visibility="collapsed",
+                            key=cp + "band:" + band["range"],
+                        )
     total = sum(c["weight"] for c in draft["criteria"])
     with total_slot:
         badge(f"Weights total {total:g}%", "green" if total == 100 else "orange")

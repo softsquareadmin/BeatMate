@@ -120,6 +120,21 @@ def test_configuration_tabs_and_draft_save(ui_api):
     assert not any("Report preferences" in widget.label for widget in app.selectbox)
 
 
+def test_criterion_cross_removes_only_selected_criterion(ui_api, config):
+    app = AppTest.from_file("frontend/app.py").run()
+    app.radio(key="navigation").set_value("Configurations").run()
+    app.radio(key="config_tab").set_value("Evaluation & Scoring").run()
+    config_id = "20000000-0000-0000-0000-000000000001"
+    removed = config.criteria[0]
+    app.button(key=f"field:{config_id}:criterion:{removed.id}remove").click().run()
+    assert_clean(app)
+    assert any("Weights total 85%" in element.value for element in app.markdown)
+    assert not any(button.label == "Remove criterion" for button in app.button)
+    next(button for button in app.button if button.label == "Save configuration").click().run()
+    remaining = ui_api[-1][1]["definition"]["criteria"]
+    assert [row["id"] for row in remaining] == [criterion.id for criterion in config.criteria[1:]]
+
+
 def test_knowledge_sections_render(ui_api):
     app = AppTest.from_file("frontend/app.py").run()
     app.radio(key="navigation").set_value("Business Knowledge").run()
@@ -156,6 +171,35 @@ def test_populated_products_and_row_actions(ui_api, monkeypatch):
     assert next(widget for widget in app.text_input if widget.label == "Product name").value == "Maida"
     app.button(key="delete_product:test-product").click().run()
     assert_clean(app)
+    assert any(button.label == "Delete permanently" for button in app.button)
+
+
+def test_schemes_have_row_edit_and_delete_actions(ui_api, monkeypatch):
+    original_get = api.get
+    rows = [
+        {
+            "id": "scheme-" + name,
+            "name": name,
+            "data": {
+                "name": name, "product": "Rava", "scheme_type": "Discount", "terms": "5% off",
+                "start_date": "2026-12-01", "end_date": "2026-12-31", "territory": "Chennai",
+                "eligibility": "All retailers",
+            },
+        }
+        for name in ("First offer", "Second offer")
+    ]
+    monkeypatch.setattr(api, "get", lambda path, **kwargs: rows if path == "/knowledge/schemes" else original_get(path, **kwargs))
+    app = AppTest.from_file("frontend/app.py").run()
+    app.radio(key="navigation").set_value("Business Knowledge").run()
+    next(button for button in app.button if button.label == "Schemes & Promotions").click().run()
+    assert_clean(app)
+    assert not any(widget.label == "Select record to edit or remove" for widget in app.selectbox)
+    app.button(key="edit_scheme:scheme-Second offer").click().run()
+    assert_clean(app)
+    assert next(widget for widget in app.text_input if widget.label == "Scheme name").value == "Second offer"
+    app.button(key="delete_scheme:scheme-First offer").click().run()
+    assert_clean(app)
+    assert any("First offer" in item.value and "Delete" in item.value for item in app.markdown)
     assert any(button.label == "Delete permanently" for button in app.button)
 
 
