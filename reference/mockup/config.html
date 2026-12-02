@@ -1,0 +1,356 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BeatMate – Configurations</title><style>/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/b3b155b3-b9b2-4773-8d77-53ddedd36abb.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/b0907e64-39fb-4e21-a1e5-ea8bce072a6f.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/bb981168-24dc-4393-bd7c-6d48aa2afbad.woff2") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/5d57f758-1f5d-4cc1-a530-580637431f96.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/625dc410-03e9-4b47-864a-c48f73fc662a.woff2") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/be6c993b-0cab-4ff6-bafd-ffb29e61b68f.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/cfa51f57-fdec-46f8-9ba8-70f473ea24dc.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/b3b155b3-b9b2-4773-8d77-53ddedd36abb.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/b0907e64-39fb-4e21-a1e5-ea8bce072a6f.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/bb981168-24dc-4393-bd7c-6d48aa2afbad.woff2") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/5d57f758-1f5d-4cc1-a530-580637431f96.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/625dc410-03e9-4b47-864a-c48f73fc662a.woff2") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/be6c993b-0cab-4ff6-bafd-ffb29e61b68f.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/cfa51f57-fdec-46f8-9ba8-70f473ea24dc.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/b3b155b3-b9b2-4773-8d77-53ddedd36abb.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/b0907e64-39fb-4e21-a1e5-ea8bce072a6f.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/bb981168-24dc-4393-bd7c-6d48aa2afbad.woff2") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/5d57f758-1f5d-4cc1-a530-580637431f96.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/625dc410-03e9-4b47-864a-c48f73fc662a.woff2") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/be6c993b-0cab-4ff6-bafd-ffb29e61b68f.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/cfa51f57-fdec-46f8-9ba8-70f473ea24dc.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/b3b155b3-b9b2-4773-8d77-53ddedd36abb.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/b0907e64-39fb-4e21-a1e5-ea8bce072a6f.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/bb981168-24dc-4393-bd7c-6d48aa2afbad.woff2") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/5d57f758-1f5d-4cc1-a530-580637431f96.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/625dc410-03e9-4b47-864a-c48f73fc662a.woff2") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/be6c993b-0cab-4ff6-bafd-ffb29e61b68f.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/cfa51f57-fdec-46f8-9ba8-70f473ea24dc.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+
+*{box-sizing:border-box} body{margin:0;background:#F3F6FB;color:#0F1B2D;font:14px/1.5 Inter,system-ui,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.55}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #9DB7F5;outline-offset:2px}a{color:#1D5BFF} h1,h2,h3,p{margin:0} h1{font-size:30px;letter-spacing:-.5px;line-height:1.25} h2{font-size:18px;font-weight:600}h3{font-size:15px;font-weight:600}.shell{max-width:1344px;margin:auto;padding:32px 48px 48px;display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start}.card{background:#fff;border:1px solid #DCE3EE;border-radius:16px;padding:24px;box-shadow:0 1px 2px #0b25450d}.side{padding:18px;position:sticky;top:16px}.eyebrow{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:#52607A}.muted{color:#52607A}.small{font-size:12px}.row{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}.wrap{flex-wrap:wrap}.stack{display:grid;gap:16px}.editor{display:grid;gap:20px;min-width:0}.btn{min-height:40px;padding:0 15px;border:1px solid #CBD5E4;background:white;border-radius:10px;color:#3A4963;font-weight:600;white-space:nowrap}.btn.primary{background:#F5821F;color:#0B2545;border-color:#F5821F;font-weight:700}.btn.blue{background:#EAF1FF;border-color:#C9D8F8;color:#0B3FCC}.btn.dashed{background:#F5F8FF;border:1.5px dashed #9DB7F5;color:#0B3FCC;width:100%}.btn.danger{color:#9A241B;border-color:#E5B4AE}.btn.mini{min-height:32px;padding:0 10px;font-size:12px}.configitem,.navitem{display:block;text-align:left;width:100%;border:1px solid #E6ECF5;background:white;border-radius:12px;padding:12px 14px;margin-top:8px;color:#0F1B2D}.configitem.active{border:1.5px solid #1D5BFF;background:#EAF1FF}.navitem{border:0;padding:10px 12px;border-radius:9px;margin:2px 0;color:#3A4963;font-weight:500}.navitem.active{color:#0B3FCC;background:#EAF1FF;font-weight:600}.line{border:0;border-top:1px solid #E6ECF5;margin:18px 0}.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid #DCE3EE;padding:0 6px}.tab{border:0;border-bottom:3px solid transparent;background:transparent;padding:12px 10px;font-size:13px;color:#52607A;font-weight:600;white-space:nowrap}.tab.active{border-color:#1D5BFF;color:#0B3FCC}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.field{display:grid;gap:6px;min-width:0}.field>span{font-size:13px;color:#3A4963;font-weight:600}.field input:not([type=checkbox]),.field select,.field textarea, .textinput{width:100%;min-height:44px;border:1px solid #CBD5E4;border-radius:10px;padding:10px 12px;color:#0F1B2D;background:white;min-width:0}.field textarea{min-height:76px;resize:vertical}.field input[type=number]{max-width:130px}.section-head{margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.section-head p{color:#52607A;margin-top:5px;font-size:13px}.panel{border:1px solid #DCE3EE;border-radius:12px;background:#FAFBFE;padding:16px;display:grid;gap:12px}.badge{display:inline-flex;align-items:center;white-space:nowrap;border-radius:999px;background:#EAF1FF;color:#0B3FCC;padding:4px 10px;font-size:12px;font-weight:600}.badge.green{background:#E3F5EE;color:#0B5C41}.badge.orange{background:#FFF4E8;color:#8B4B12}.hint{padding:12px 14px;background:#F5F8FF;border:1px solid #DCE8FC;border-radius:10px;color:#3A4963;font-size:13px}.check{display:flex;align-items:flex-start;gap:9px;font-size:14px}.check input{width:18px;height:18px;margin:2px 0 0;accent-color:#1D5BFF;flex:none}.switch{position:relative;width:40px;height:23px;flex:none;display:inline-block}.switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;z-index:1;cursor:pointer}.switch span{position:absolute;inset:0;background:#CBD5E4;border-radius:20px;pointer-events:none}.switch span:after{content:'';position:absolute;width:17px;height:17px;left:3px;top:3px;border-radius:100%;background:#fff;transition:.15s}.switch input:checked+span{background:#1D5BFF}.switch input:checked+span:after{transform:translateX(17px)}.switch input:focus-visible+span{outline:3px solid #9DB7F5}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}th{background:#F3F6FB;color:#52607A;font-weight:600}th,td{padding:11px 10px;border-bottom:1px solid #E6ECF5;vertical-align:top}td .btn{margin:0 2px 3px}.summarygrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.stat{background:#FAFBFE;border:1px solid #DCE3EE;border-radius:12px;padding:14px}.stat strong{display:block;font-size:24px;color:#0B2545}.footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.dialog{border:1px solid #DCE3EE;border-radius:16px;box-shadow:0 16px 60px #0b254533;padding:24px;width:min(650px,94vw);max-height:88vh;overflow:auto;color:#0F1B2D}.dialog::backdrop{background:#0B254566}.toast{position:fixed;right:24px;bottom:24px;background:#0B2545;color:white;padding:12px 18px;border-radius:10px;box-shadow:0 4px 24px #0b25452b;z-index:10;max-width:420px}.hidden{display:none!important} .chip{background:#F3F6FB;border:1px solid #DCE3EE;border-radius:999px;padding:5px 10px;color:#3A4963;font-size:12px}.weightrow{display:grid;grid-template-columns:minmax(160px,1fr) minmax(100px,1fr) 68px auto;align-items:center;gap:10px}input[type=range]{accent-color:#1D5BFF;width:100%}.weightrow input[type=number]{width:68px;border:1px solid #CBD5E4;border-radius:8px;padding:8px}.error{color:#9A241B}.preview{background:#FAFBFE;border:1px solid #DCE3EE;border-radius:10px;padding:16px;white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;max-height:320px;overflow:auto}.subtle{font-size:13px;color:#52607A}.section-number{display:inline-grid;place-items:center;background:#0B2545;color:white;border-radius:50%;width:26px;height:26px;font-size:13px;margin-right:8px}.empty{padding:24px;text-align:center;color:#52607A;border:1px dashed #CBD5E4;border-radius:12px} @media(max-width:850px){.shell{grid-template-columns:1fr;padding:24px 20px}.side{position:static}.grid,.summarygrid{grid-template-columns:1fr}.weightrow{grid-template-columns:1fr 80px auto}.weightrow input[type=range]{display:none}h1{font-size:25px}}.shell.fullpage{grid-template-columns:minmax(0,1fr)}
+</style></head><body>  <!-- Header -->
+  <div style="background: #0B2545; padding: 20px 48px 0; box-sizing: border-box;">
+    <div style="max-width: 1344px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 14px;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: #1D5BFF; display: flex; align-items: center; justify-content: center;">
+          <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+            <rect x="3" y="10" width="3" height="6" rx="1.5" fill="#fff"></rect>
+            <rect x="8.5" y="6" width="3" height="14" rx="1.5" fill="#fff"></rect>
+            <rect x="14" y="8" width="3" height="10" rx="1.5" fill="#fff"></rect>
+            <circle cx="21" cy="13" r="2.5" fill="#F5821F"></circle>
+          </svg>
+        </div>
+        <div>
+          <div style="font-size: 24px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.3px; line-height: 1.1;">BeatMate</div>
+          <div style="font-size: 13px; color: #B8C7E3; margin-top: 2px;">Field sales conversation and shelf assistant</div>
+        </div>
+      </div>
+      <div style="font-size: 13px; color: #B8C7E3;">A Softsquare product</div>
+    </div>
+    <div style="max-width: 1344px; margin: 18px auto 0; display: flex; flex-wrap: wrap; gap: 0 32px;">
+      <a href="#" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Live session</a>
+      <a href="#upload" onclick="window.parent.postMessage({beatmateNav:'upload'},'*'); return false;" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Upload recording</a>
+      <a href="#" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Shelf photo</a>
+      <a id="nav-analysis" href="#analysis" onclick="selectArea('analysis');return false;" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Configurations</a>
+      <a id="nav-knowledge" href="#knowledge" onclick="selectArea('knowledge');return false;" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Business Knowledge</a>
+      <a id="nav-platform" href="#platform" onclick="selectArea('platform');return false;" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Platform Administration</a>
+      <a href="#" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Recent sessions</a>
+    </div>
+  </div>
+
+
+<main class="shell" id="config"><aside class="card side" id="sidebar"></aside><div class="editor"><div class="row between wrap"><div><div class="small muted" id="breadcrumb">Configurations / Analysis configuration</div><h1 id="pageTitle" style="margin-top:5px">Edit configuration</h1><p class="muted" id="subtitle" style="margin-top:6px">Define what BeatMate understands, evaluates and reports.</p></div><div class="row wrap"><button id="duplicateConfig" class="btn" onclick="duplicate()">Duplicate configuration</button><button class="btn" onclick="discard()">Discard</button><button class="btn primary" onclick="save()">Save configuration</button></div></div><div id="tabbar" class="tabs"></div><div id="content" class="stack"></div><div class="footer"><span class="small muted" id="footnote">Changes are stored locally in this prototype.</span><div class="row wrap"><button class="btn" onclick="exportConfig()">Export JSON</button><button class="btn primary" onclick="save()">Save configuration</button></div></div></div></main><dialog class="dialog" id="dialog"></dialog><div class="toast hidden" id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id), clone=x=>JSON.parse(JSON.stringify(x)), uid=()=>Math.random().toString(36).slice(2,10), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const modDefs=[['overview','Visit Overview','Summarize key discussion points, outcomes and commitments.',['Conversation summary','Visit outcome','Key highlights']],['products','Product & Order Intelligence','Track products, quantities and verbal order outcomes.',['Products and pack sizes','Initial and final quantities','Accepted, rejected and deferred products','Upselling and cross-selling','Price concerns']],['schemes','Scheme & Promotion Intelligence','Assess communication and purchase influence.',['Schemes communicated','Accuracy against approved scheme','Paid versus free quantity','Scheme-driven conversion or upselling','Missed applicable schemes']],['retailer','Retailer Intelligence','Understand retailer needs and stated buying behaviour.',['Purchase drivers','Regular versus scheme-driven buying','Inventory and supply concerns','Credit and payment concerns','Switching conditions']],['competition','Competitive & Market Intelligence','Capture competitor information by brand and product. Identify competitor names from the conversation; do not invent or assume brand ownership.',['Competitor brands and products','Retailer-reported price and margin','Preference reasons','Rep counter-arguments','Objection resolution']],['performance','Salesperson Performance & Coaching','Evaluate behaviours against the selected rubric.',['Scorecard','Strengths and coaching gaps','Evidence-backed recommendations']],['actions','Action Items & Next Visit Strategy','Separate agreed commitments from recommendations.',['Agreed commitments','Unresolved issues','Suggested follow-ups','Next visit opportunities']]];
+const criterionDefs=[['Needs discovery',15,'When retailer needs can be assessed','Asks relevant questions and adapts the pitch to stated requirements.'],['Product knowledge & positioning',15,'When products are discussed','Explains relevant benefits accurately and connects them to retailer needs.'],['Scheme explanation',15,'When an eligible offer is relevant','Explains offer terms, eligibility and paid/free quantities accurately.'],['Value & profitability communication',10,'When price or margin is relevant','Explains commercial value using accurate information.'],['Objection handling',15,'When a meaningful objection is raised','Acknowledges the concern, explores it and offers a relevant response.'],['Upselling & cross-selling',10,'When a relevant opportunity exists','Suggests appropriate quantities or complementary products without pressure.'],['Communication & listening',10,'When speaker roles and audio are sufficiently clear','Uses clear language, relevant questions and observable listening behaviour.'],['Closing & commitment',10,'When an order or next step is appropriate','Confirms quantities and agreed next steps.']];
+const catDefs=[['objections','Retailer objections',['Price concern','Retailer margin','Customer demand','Product quality','Availability & supply','Credit & payment','Pack size','Other']],['preferences','Competitor preferences',['Price','Brand loyalty','Regional preference','Retailer margin','Consumer demand','Quality','Promotions','Supply','Other']],['drivers','Purchase drivers',['Regular demand','Scheme','Price','Margin','Quality','Customer demand','Unknown']],['scheme_outcomes','Scheme outcomes',['Scheme-driven conversion','Scheme-driven upselling','Regular purchase','No influence','Rejected','Not communicated','Undetermined']],['product_outcomes','Product outcomes',['Accepted','Rejected','Deferred','Undecided','Discussed only']],['visit_outcomes','Visit outcomes',['Verbal order commitment','Partial commitment','No order','Follow-up required','Unknown']]];
+const rubric=[['9–10','Consistently meets the criterion with clear supporting evidence.'],['7–8','Mostly meets the criterion; minor gaps remain.'],['4–6','Partially meets the criterion; meaningful gaps remain.'],['1–3','Limited demonstration of the expected behaviour.'],['0','Applicable behaviour was absent or clearly not demonstrated.']];
+function makeTemplate(name){return {id:uid(),name,description:'Tracks product pitch, schemes, stock, objections and order confirmation in a store visit.',type:'Retail store visit',objective:'Evaluate sales effectiveness, scheme communication, retailer buying behaviour and competitor objection handling.',language:'Tamil + English',reportLanguage:'English',scope:'All products and territories',status:'Draft',version:0,roles:[{id:uid(),name:'Sales Representative',rule:'Promotes company products, explains trade schemes and requests orders.'},{id:uid(),name:'Retailer / Shopkeeper',rule:'Discusses stock, demand, pricing and purchase requirements.'},{id:uid(),name:'Other / Unknown',rule:'Additional speakers or roles that cannot be confidently determined.'}],modules:modDefs.map(([id,name,desc,topics])=>({id,name,desc,enabled:true,objective:desc,instructions:'',topics:topics.map(t=>({id:uid(),name:t,enabled:true,rule:'',type:'List of findings'})),custom:[]})),criteria:criterionDefs.map(([name,weight,condition,rule])=>({id:uid(),name,weight,condition,rule,rubric:clone(rubric)})),categories:catDefs.map(([id,name,values])=>({id,name,values:values.map(label=>({id:uid(),label,definition:''}))})),report:{detail:'Standard',evidence:true,scores:true,transcript:true,sections:modDefs.map(([id,name])=>({id,name,visible:true}))},versions:[]}}
+function initial(){return {organization:{name:'Naga Foods',industry:'FMCG / Consumer Goods',type:'Manufacturer & Distributor',aliases:'Naga, Naga brand, Naga Foods product',context:'Manufactures and distributes food products through retail outlets. Reps promote products, explain trade schemes and secure orders.',language:'English'},products:[{id:uid(),name:'Rava',brand:'Naga',sku:'',aliases:'Ravai, Sooji',packs:'500g, 1kg',benefits:''},{id:uid(),name:'Wheat Flour',brand:'Naga',sku:'',aliases:'Atta, Gothumai Maavu',packs:'1kg, 5kg',benefits:''},{id:uid(),name:'Maida',brand:'Naga',sku:'',aliases:'Maida Maavu',packs:'500g, 1kg',benefits:''},{id:uid(),name:'Vermicelli',brand:'Naga',sku:'',aliases:'Semiya',packs:'200g, 500g',benefits:''}],schemes:[],templates:[makeTemplate('FMCG Store Visit – Naga Foods'),makeTemplate('New Product Launch Pitch'),makeTemplate('Distributor Follow-up Call')],platform:{architecture:'Multimodal evidence + reasoning',audioModel:'Gemini 4 Hydrogen',reasoningModel:'Gemini 4 Hydrogen',retry:2,verifyAudio:false}}}
+function mergeReportSettings(data){delete data.brands;delete data.knowledge;delete data.playbooks;for(const t of data.templates){delete t.playbook;
+const legacy=c=>c.name.trim().toLowerCase()==='sales process adherence'&&/playbook/i.test(c.condition||'');
+const removed=t.criteria.filter(legacy);if(removed.length){const before=t.criteria.reduce((a,c)=>a+Number(c.weight||0),0);const freed=removed.reduce((a,c)=>a+Number(c.weight||0),0);t.criteria=t.criteria.filter(c=>!legacy(c));if(before===100&&t.criteria.length){const target=t.criteria.find(c=>c.name.trim().toLowerCase()==='needs discovery')||t.criteria[0];target.weight=Number(target.weight||0)+freed;}}
+for(const mod of t.modules){if(mod.id==='performance')mod.topics=mod.topics.filter(x=>x.name.trim().toLowerCase()!=='sales playbook adherence');}
+let old=t.report.sections||[];let byId=new Map(old.map(r=>[r.id,r]));let order=new Map(old.map((r,i)=>[r.id,i]));t.modules.sort((a,b)=>(order.get(a.id)??9999)-(order.get(b.id)??9999));t.report.sections=t.modules.map(m=>{let r=byId.get(m.id);let visible=(r?.visible??true)&&m.enabled!==false;m.enabled=true;return {id:m.id,name:m.name,visible}})}return data}
+let state=initial(), saved=clone(state), active=state.templates[0].id, area='analysis', tab='General', master='Company Profile', moduleOpen='schemes', category='objections', dirty=false;
+try{const x=localStorage.getItem('beatmate-config-v2');if(x){state=mergeReportSettings(JSON.parse(x));saved=clone(state);active=state.templates[0].id}}catch(e){}
+const tabs=['General','Conversation Roles','Analysis Modules','Evaluation & Scoring','Categories','Test & Publish'];const masters=['Company Profile','Products & Brands','Schemes & Promotions']; const T=()=>state.templates.find(t=>t.id===active)||state.templates[0];
+function change(){dirty=true;$('footnote').textContent='Unsaved changes · Save or export your configuration.'}
+function set(path,value){let a=state;const p=path.split('.');for(let i=0;i<p.length-1;i++)a=a[p[i]];a[p.at(-1)]=value;change()}
+function tp(){return 'templates.'+state.templates.indexOf(T())}function val(path){return path.split('.').reduce((a,k)=>a[k],state)}
+function field(label,path,opts={}){let v=val(path), e=esc(path), attr=`onchange="set('${e}',${opts.type==='number'?'Number(this.value)':'this.value'})"`;let html=opts.options?`<select ${attr}>${opts.options.map(o=>{let [k,l]=Array.isArray(o)?o:[o,o];return `<option value="${esc(k)}" ${String(v)===String(k)?'selected':''}>${esc(l)}</option>`}).join('')}</select>`:opts.area?`<textarea ${attr}>${esc(v)}</textarea>`:`<input type="${opts.type||'text'}" value="${esc(v)}" ${attr} ${opts.type==='number'?'min="0" max="100"':''}>`;return `<label class="field"><span>${esc(label)}</span>${html}</label>`}
+function chk(label,path,sw=false){return `<label class="${sw?'switch':'check'}">${sw?'':'<input type="checkbox" '+(val(path)?'checked':'')+' onchange="set(\''+path+'\',this.checked)"><span>'+esc(label)+'</span>'}${sw?'<input aria-label="'+esc(label)+'" type="checkbox" '+(val(path)?'checked':'')+' onchange="set(\''+path+'\',this.checked);render()"><span></span>':''}</label>`}
+function head(title,desc,action=''){return `<div class="section-head"><div><h2>${esc(title)}</h2><p>${esc(desc)}</p></div>${action}</div>`}function card(s){return `<section class="card">${s}</section>`}function button(label,fn,cls=''){return `<button class="btn ${cls}" onclick="${fn}">${esc(label)}</button>`}
+function selectTemplate(id){active=id;area='analysis';tab='General';render()}function goMaster(n){area='knowledge';master=n;render()}function goTab(n){area='analysis';tab=n;render()}function selectArea(n){area=n;render()}
+function renderSide(){
+ const side=$('sidebar');side.classList.toggle('hidden',area==='platform');$('config').classList.toggle('fullpage',area==='platform');
+ if(area==='analysis'){side.innerHTML=`<div class="eyebrow">Configurations</div>${state.templates.map(t=>`<button class="configitem ${t.id===active?'active':''}" onclick="selectTemplate('${t.id}')"><b>${esc(t.name)}</b><div class="small muted">${t.modules.filter(m=>m.enabled).length} modules · ${t.criteria.length} criteria · ${esc(t.status)}</div></button>`).join('')}<div style="margin-top:14px">${button('+ New configuration','newTemplate()','dashed')}</div>`}
+ else if(area==='knowledge'){side.innerHTML=`<div class="eyebrow" style="margin-bottom:8px">Business knowledge</div><p class="small muted" style="margin-bottom:12px">Shared across configurations</p>${masters.map(n=>`<button class="navitem ${master===n?'active':''}" onclick="goMaster('${n}')">${esc(n)} <span style="float:right;color:#8795AD">›</span></button>`).join('')}`}
+ else side.innerHTML='';
+}
+function render(){renderSide();let t=T(),p=tp();
+ for(const a of ['analysis','knowledge','platform']){const link=$('nav-'+a);link.style.color=area===a?'#FFFFFF':'#C9D6EE';link.style.fontWeight=area===a?'600':'500';link.style.borderBottomColor=area===a?'#F5821F':'transparent';if(area===a)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')}
+ $('breadcrumb').textContent=area==='analysis'?'Configurations / Analysis configuration':area==='knowledge'?'Business Knowledge / '+master:'Platform Administration / AI processing settings';$('pageTitle').textContent=area==='analysis'?'Edit configuration':area==='knowledge'?'Business Knowledge':'Platform Administration';$('subtitle').textContent=area==='analysis'?'Everything BeatMate evaluates and reports comes from here.':area==='knowledge'?'Maintain reusable organization-level business knowledge.':'Manage technical processing separately from business configuration.';$('duplicateConfig').classList.toggle('hidden',area!=='analysis');$('tabbar').classList.toggle('hidden',area!=='analysis');$('tabbar').innerHTML=tabs.map(x=>`<button class="tab ${tab===x?'active':''}" onclick="goTab('${x}')">${esc(x)}</button>`).join('');$('content').innerHTML=area==='analysis'?renderAnalysis(t,p):area==='knowledge'?renderMaster():renderPlatform();$('footnote').textContent=dirty?'Unsaved changes · Save or export your configuration.':'Changes are stored locally where browser storage is available.';requestAnimationFrame(resize)}
+function renderAnalysis(t,p){let s='';if(tab==='General'){s=card(head('General settings','Define the purpose and context of this analysis.',`<span class="badge ${t.status==='Published'?'green':'orange'}">${esc(t.status)}</span>`)+`<div class="stack">${field('Configuration name',p+'.name')}${field('Description',p+'.description',{area:true})}${field('Conversation type',p+'.type',{options:['Retail store visit','New product launch','Distributor visit','General conversation']})}${field('Analysis objective',p+'.objective',{area:true})}<div class="hint">Company, product, brand and scheme data are shared from Business Knowledge. Speaker attribution, evidence and validation rules are handled by the platform.</div></div>`)}
+else if(tab==='Conversation Roles'){s=card(head('Conversation roles','Define role descriptions, not speaker ownership assumptions.',button('+ Add role','addRole()','blue'))+`<div class="stack">${t.roles.map((r,i)=>`<div class="panel"><div class="row between"><b>Role ${i+1}</b>${button('Remove',`removeItem('${p}.roles',${i})`,'mini danger')}</div>${field('Role name',p+'.roles.'+i+'.name')}${field('Role identification criteria',p+'.roles.'+i+'.rule',{area:true})}</div>`).join('')}<div class="hint">The audio model assigns speaker IDs. Uncertain speakers stay unknown; brand ownership must be supported by explicit context or catalog data.</div></div>`)}
+else if(tab==='Analysis Modules'){s=card(head('Analysis modules','Configure analysis topics and choose which modules appear in the report.',button('+ Custom module','addModule()','blue'))+`<div class="stack">${t.modules.map((m,i)=>{let q=p+'.modules.'+i,ri=t.report.sections.findIndex(r=>r.id===m.id);return `<div class="panel"><div class="row between"><div style="flex:1"><h3>${esc(m.name)}</h3><p class="small muted">${esc(m.desc)}</p></div><div class="row" style="gap:7px;flex-shrink:0"><span class="small muted">Include in report</span>${chk('Include '+m.name+' in report',p+'.report.sections.'+ri+'.visible',true)}</div>${button(moduleOpen===m.id?'Collapse':'Configure',`toggleModule('${m.id}')`,'mini')}</div>${moduleOpen===m.id?`<hr class="line" style="margin:0"><label class="field"><span>Module name</span><input type="text" required value="${esc(m.name)}" onchange="updateModuleName(${i},this)"></label>${field('Module objective',q+'.objective',{area:true})}<b class="small">Information to analyze</b>${m.topics.map((topic,j)=>`<div class="row between">${chk(topic.name,q+'.topics.'+j+'.enabled')}${button('Edit',`editTopic(${i},${j},false)`,'mini')}</div>`).join('')}${m.custom.map((topic,j)=>`<div class="row between"><div>${chk(topic.name,q+'.custom.'+j+'.enabled')}<span class="small muted">${esc(topic.type)}</span></div><div>${button('Edit',`editTopic(${i},${j},true)`,'mini')}${button('Remove',`removeItem('${q}.custom',${j})`,'mini danger')}</div></div>`).join('')}${button('+ Add custom topic',`editTopic(${i},-1,true)`,'dashed')}${field('Additional business instructions',q+'.instructions',{area:true})}<p class="small muted">All findings require evidence. Missing or ambiguous details are explicitly marked.</p>`:''}</div>`}).join('')}<div class="hint">The Include in report switch controls visibility only. Selected analysis topics can still be processed even when a module is hidden from the report.</div><div class="panel"><h3>Report preferences</h3><p class="small muted">These settings apply to the entire report.</p><div class="grid" style="align-items:start">${field('Report detail level',p+'.report.detail',{options:['Brief','Standard','Detailed']})}<div class="stack" style="gap:8px">${chk('Show supporting evidence',p+'.report.evidence')}${chk('Show evaluation scores',p+'.report.scores')}${chk('Show transcript and audio references',p+'.report.transcript')}</div></div></div></div>`)}
+else if(tab==='Evaluation & Scoring'){let total=t.criteria.reduce((n,c)=>n+Number(c.weight||0),0);s=card(head('Salesperson effectiveness score','Customize criteria, weights and behaviour-based rubrics.',`<span id="weightTotal" class="badge ${total===100?'green':'orange'}">Weights total ${total}%</span>`)+`<div class="stack">${t.criteria.map((c,i)=>`<div class="weightrow"><div><b>${esc(c.name)}</b><div class="small muted">${esc(c.condition)}</div></div><input aria-label="${esc(c.name)} weight" type="range" min="0" max="100" value="${c.weight}" oninput="weight(${i},this.value,this)"><input aria-label="${esc(c.name)} percentage" type="number" min="0" max="100" value="${c.weight}" oninput="weight(${i},this.value,this)">${button('Edit rubric',`editCriterion(${i})`,'mini')}</div>`).join('')}${button('+ Add criterion','editCriterion(-1)','dashed')}<div class="hint">Each criterion uses a 0–10 scale. Not applicable and not assessable criteria are excluded from the weighted denominator. Backend calculates the overall score; insufficient evidence is not awarded full marks.</div></div>`)}
+else if(tab==='Categories'){let c=t.categories.find(x=>x.id===category)||t.categories[0],i=t.categories.indexOf(c);s=card(head('Intelligence categories','Maintain standardized labels for consistent reporting and analytics.',button('+ Add category group','addCategoryGroup()','blue'))+`<div class="row wrap" style="margin-bottom:18px">${t.categories.map(x=>button(x.name,`selectCategory('${x.id}')`,x.id===c.id?'blue':'mini')).join('')}</div><h3>${esc(c.name)}</h3><div class="tablewrap" style="margin:12px 0"><table><thead><tr><th>Category</th><th>Definition / classification rule</th><th>Actions</th></tr></thead><tbody>${c.values.map((v,j)=>`<tr><td>${esc(v.label)}</td><td>${esc(v.definition||'Not specified')}</td><td>${button('Edit',`editCategory(${i},${j})`,'mini')}${button('Remove',`removeItem('${p}.categories.${i}.values',${j})`,'mini danger')}</td></tr>`).join('')}</tbody></table></div>${button('+ Add category',`editCategory(${i},-1)`,'dashed')}<div class="hint" style="margin-top:14px">Standard outcome IDs are maintained by the platform. Custom classifications extend the reporting vocabulary.</div>`)}
+else{let issues=validate();s=card(head('Test & publish','Validate your configuration and inspect a sample report layout.')+`<div class="stack"><div class="panel"><h3>Configuration validation</h3>${issues.length?issues.map(x=>`<p class="error">• ${esc(x)}</p>`).join(''):'<p style="color:#0B5C41">✓ Configuration is valid for this prototype.</p>'}</div><div class="panel"><h3>Test with a sample recording</h3><p class="small muted">Choose a recording to preview the file and the configured report sections. No audio is sent to an AI service in this mockup.</p><input type="file" accept="audio/*" id="testFile" onchange="previewFile(this)"><audio id="testAudio" controls class="hidden" style="width:100%"></audio>${button('Preview report layout','previewReport()','blue')}</div><div class="panel"><div class="row between"><h3>Publish configuration</h3><span class="badge">Version ${t.version||0}</span></div><p class="small muted">Create a local snapshot of this configuration and shared business knowledge.</p>${button('Publish version','publish()','primary')}${t.versions.length?`<div class="small muted">${t.versions.map(v=>`Version ${v.version} · ${esc(v.date)}`).join('<br>')}</div>`:''}</div></div>`)}return s}
+function renderMaster(){let o=state.organization;if(master==='Company Profile')return card(head('Company profile','Provide organization context shared across every analysis configuration.')+`<div class="stack"><div class="grid">${field('Company name','organization.name')}${field('Industry','organization.industry',{options:['FMCG / Consumer Goods','Retail','Manufacturing','Other']})}${field('Business type','organization.type')}${field('Default report language','organization.language',{options:['English','Tamil','Hindi','Telugu']})}</div>${field('Company / brand aliases','organization.aliases')}${field('Business context','organization.context',{area:true})}<div class="hint">Use known business context and catalogue records to resolve brands; do not infer ownership from speaker role alone.</div></div>`);
+if(master==='Products & Brands')return card(head('Products & brands','Manage your own products, brands, SKUs and spoken aliases.',button('+ Add product',"editMaster('products',-1)",'blue'))+`<div class="hint" style="margin-bottom:15px">Example records — confirm actual SKUs, pack sizes and aliases before use. Competitor brands are identified dynamically from conversation evidence; no competitor catalogue is required.</div>${masterTable('products',['name','brand','sku','aliases','packs'],['Product','Brand','SKU','Spoken aliases','Pack sizes'])}<div class="row wrap" style="margin-top:16px">${button('Import CSV',"csvDialog('products')")}${button('Export CSV',"exportCSV('products')")}</div>`)
+if(master==='Schemes & Promotions')return card(head('Schemes & promotions','Maintain approved offers and eligibility for validation.',button('+ Add scheme',"editMaster('schemes',-1)",'blue'))+(state.schemes.length?masterTable('schemes',['name','product','type','terms','start','end','territory','eligibility'],['Scheme','Product','Type','Terms','From','To','Territory','Eligibility']):'<div class="empty">No approved schemes loaded. Add a scheme or import CSV to enable offer validation.</div>')+`<div class="row wrap" style="margin-top:16px">${button('Import CSV',"csvDialog('schemes')")}${button('Export CSV',"exportCSV('schemes')")}</div>`)
+return ''; }
+function renderPlatform(){return card(head('AI processing settings','Internal administrator controls — demonstration only.', '<span class="badge orange">Restricted</span>')+`<div class="stack"><div class="grid">${field('Audio understanding model','platform.audioModel')}${field('Reasoning model','platform.reasoningModel')}</div>${field('Maximum retries','platform.retry',{type:'number'})}${chk('Enable supplementary audio verification','platform.verifyAudio')}<div class="hint"><b>Common backend responsibilities</b><br>System prompts, speaker diarization, evidence extraction, timestamp validation, schema generation, model orchestration, deterministic scoring, security and configuration versioning are platform-managed.</div><p class="small muted">This mock does not connect to AI APIs or enforce administrator permissions.</p></div>`)}
+function masterTable(key,cols,labels){return `<div class="tablewrap"><table><thead><tr>${labels.map(l=>`<th>${esc(l)}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${state[key].map((x,i)=>`<tr>${cols.map(k=>`<td>${esc(x[k]||'—')}</td>`).join('')}<td>${button('Edit',`editMaster('${key}',${i})`,'mini')}${button('Remove',`removeItem('${key}',${i})`,'mini danger')}</td></tr>`).join('')}</tbody></table></div>`}
+function formDialog(title,fields,callback,del){const d=$('dialog');d.innerHTML=`<form id="editForm"><div class="row between" style="margin-bottom:18px"><h2>${esc(title)}</h2><button type="button" class="btn mini" onclick="$('dialog').close()">✕</button></div><div class="stack">${fields.map(f=>`<label class="field"><span>${esc(f.label)}</span>${f.options?`<select name="${f.key}">${f.options.map(o=>`<option ${o===f.value?'selected':''}>${esc(o)}</option>`).join('')}</select>`:f.area?`<textarea name="${f.key}">${esc(f.value||'')}</textarea>`:`<input name="${f.key}" type="${f.type||'text'}" value="${esc(f.value??'')}" ${f.required?'required':''} ${f.type==='number'?'min="0" max="100"':''}>`}</label>`).join('')}</div><div class="row between" style="margin-top:22px"><div>${del?'<button type="button" class="btn danger" id="dialogDelete">Remove</button>':''}</div><div class="row"><button class="btn" type="button" onclick="$('dialog').close()">Cancel</button><button class="btn primary" type="submit">Save</button></div></div></form>`;d.showModal();$('editForm').onsubmit=e=>{e.preventDefault();let data=Object.fromEntries(new FormData(e.target));callback(data);d.close();change();render()};if(del)$('dialogDelete').onclick=()=>{del();d.close();change();render()}}
+function removeItem(path,i){if(confirm('Remove this item?')){val(path).splice(i,1);change();render()}}
+function newTemplate(){formDialog('New configuration',[{key:'name',label:'Configuration name',required:true}],d=>{let t=makeTemplate(d.name);state.templates.push(t);active=t.id;area='analysis';tab='General'})}function duplicate(){let t=clone(T());t.id=uid();t.name+=' (Copy)';t.status='Draft';t.version=0;t.versions=[];state.templates.push(t);active=t.id;change();render()}
+function addRole(){T().roles.push({id:uid(),name:'New role',rule:''});change();render()}function toggleModule(id){moduleOpen=moduleOpen===id?'':id;render()}function updateModuleName(i,input){let t=T(),m=t.modules[i],previous=m.name,name=input.value.trim();if(!name){input.value=previous;notify('Module name cannot be blank.');return}input.value=name;if(name===previous)return;m.name=name;let section=t.report.sections.find(r=>r.id===m.id);if(section)section.name=name;let panel=input.closest('.panel');if(panel){panel.querySelector('h3').textContent=name;let toggle=panel.querySelector('.switch input');if(toggle)toggle.setAttribute('aria-label','Include '+name+' in report')}change()}function addModule(){formDialog('New analysis module',[{key:'name',label:'Module name',required:true},{key:'objective',label:'Analysis objective',area:true}],d=>{let id=uid();T().modules.push({id,name:d.name,desc:d.objective,objective:d.objective,instructions:'',enabled:true,topics:[],custom:[]});T().report.sections.push({id,name:d.name,visible:true});moduleOpen=id})}
+function editTopic(mi,ti,custom){let list=T().modules[mi][custom?'custom':'topics'],t=list[ti]||{name:'',rule:'',type:'List of findings'};formDialog(ti<0?'Add custom topic':'Edit analysis topic',[{key:'name',label:'Topic name',value:t.name,required:true},{key:'rule',label:'What should the AI identify?',value:t.rule,area:true},{key:'type',label:'Response type',value:t.type,options:['List of findings','Text summary','Yes / No','Number','Category selection','Structured record']}],d=>{if(ti<0)list.push({...d,id:uid(),enabled:true});else Object.assign(t,d)})}
+function weight(i,v,el){let n=Math.max(0,Math.min(100,Number(v)||0));T().criteria[i].weight=n;const row=el.closest('.weightrow');row.querySelectorAll('input').forEach(x=>{if(x!==el)x.value=n});let sum=T().criteria.reduce((a,c)=>a+Number(c.weight),0);$('weightTotal').textContent='Weights total '+sum+'%';$('weightTotal').className='badge '+(sum===100?'green':'orange');change()}
+function editCriterion(i){let c=T().criteria[i]||{name:'',weight:0,condition:'',rule:'',rubric:clone(rubric)};formDialog(i<0?'Add evaluation criterion':'Edit evaluation criterion',[{key:'name',label:'Criterion name',value:c.name,required:true},{key:'weight',label:'Weight (%)',value:c.weight,type:'number'},{key:'condition',label:'Applicability condition',value:c.condition,area:true},{key:'rule',label:'Evaluation instructions',value:c.rule,area:true},...c.rubric.map(([r,d],j)=>({key:'r'+j,label:'Score '+r,value:d,area:true}))],d=>{let n={id:c.id||uid(),name:d.name,weight:Number(d.weight),condition:d.condition,rule:d.rule,rubric:c.rubric.map(([r],j)=>[r,d['r'+j]])};if(i<0)T().criteria.push(n);else T().criteria[i]=n},i>=0?()=>T().criteria.splice(i,1):null)}
+function selectCategory(id){category=id;render()}function addCategoryGroup(){formDialog('New category group',[{key:'name',label:'Group name',required:true}],d=>{category=uid();T().categories.push({id:category,name:d.name,values:[]})})}function editCategory(i,j){let list=T().categories[i].values,v=list[j]||{};formDialog(j<0?'Add category':'Edit category',[{key:'label',label:'Display label',value:v.label,required:true},{key:'definition',label:'Classification definition',value:v.definition,area:true}],d=>{if(j<0)list.push({...d,id:uid()});else Object.assign(v,d)})}
+
+const masterFields={products:[['name','Product name'],['brand','Brand'],['sku','SKU code'],['aliases','Spoken aliases'],['packs','Pack sizes'],['benefits','Approved selling points','area']],schemes:[['name','Scheme name'],['product','Applicable product / SKU'],['type','Scheme type',['Free quantity','Discount','Bundle','Other']],['terms','Approved scheme terms (paid/free quantities, discount)','area'],['start','Effective from','date'],['end','Effective until','date'],['territory','Territory'],['eligibility','Outlet eligibility']]};
+function editMaster(key,i){let a=state[key],x=a[i]||{};formDialog(i<0?'Add record':'Edit record',masterFields[key].map(([k,l,kind])=>({key:k,label:l,value:x[k],required:k==='name',area:kind==='area',type:kind==='date'?'date':undefined,options:Array.isArray(kind)?kind:undefined})),d=>{if(i<0)a.push({...d,id:uid()});else Object.assign(x,d)})}
+function parseCSV(s){let rows=[],row=[],cell='',q=false;for(let i=0;i<s.length;i++){let c=s[i];if(c==='"'){if(q&&s[i+1]==='"'){cell+='"';i++}else q=!q}else if(c===','&&!q){row.push(cell);cell=''}else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&s[i+1]==='\n')i++;row.push(cell);if(row.some(Boolean))rows.push(row);row=[];cell=''}else cell+=c}row.push(cell);if(row.some(Boolean))rows.push(row);return rows}
+function csvDialog(key){let cols=masterFields[key].map(x=>x[0]);formDialog('Import CSV',[{key:'csv',label:'Paste CSV with header: '+cols.join(', '),area:true,required:true}],d=>{let rows=parseCSV(d.csv),h=rows.shift()||[];if(!h.includes('name')){notify('CSV needs a name column.');return}rows.forEach(r=>{let o={id:uid()};cols.forEach(c=>o[c]=r[h.indexOf(c)]||'');if(o.name)state[key].push(o)});notify('CSV records imported locally.')})}
+function download(name,body,mime){let a=document.createElement('a');let url=URL.createObjectURL(new Blob([body],{type:mime}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}function exportCSV(key){let cols=masterFields[key].map(x=>x[0]),quote=x=>'"'+String(x??'').replace(/"/g,'""')+'"';download(key+'.csv',[cols.join(','),...state[key].map(x=>cols.map(c=>quote(x[c])).join(','))].join('\n'),'text/csv')}
+function validate(){let t=T(),e=[];if(!t.name.trim())e.push('Configuration name is required.');if(!t.report.sections.some(r=>r.visible))e.push('Include at least one module in the report.');if(t.modules.some(m=>m.id==='performance'&&m.enabled)&&t.criteria.reduce((n,c)=>n+Number(c.weight||0),0)!==100)e.push('Evaluation weights must total 100%.');if(!t.roles.some(r=>r.name.trim()))e.push('Define at least one conversation role.');return e}
+function notify(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),3800)}
+function save(silent=false){saved=clone(state);dirty=false;let persisted=false;try{localStorage.setItem('beatmate-config-v2',JSON.stringify(state));persisted=true}catch(e){}if(window.parent!==window)window.parent.postMessage({beatmateSave:state},'*');render();if(!silent)notify(persisted?'Configuration saved in this browser.':'Saved for this session. Export JSON for a permanent copy.');}
+function discard(){if(dirty&&!confirm('Discard unsaved changes?'))return;state=clone(saved);if(!state.templates.some(t=>t.id===active))active=state.templates[0].id;dirty=false;render();notify('Unsaved changes discarded.')}
+function exportConfig(){download('beatmate-configuration.json',JSON.stringify({schema_version:1,...state},null,2),'application/json')}
+function publish(){let e=validate();if(e.length){notify(e[0]);return}let t=T();t.version++;t.status='Published';let snap=clone(t);delete snap.versions;t.versions.push({version:t.version,date:new Date().toLocaleString(),configuration:snap,business_knowledge:clone({organization:state.organization,products:state.products,schemes:state.schemes})});save(true);notify('Version '+t.version+' published locally. No backend changes made.')}
+let audioURL;function previewFile(input){if(audioURL)URL.revokeObjectURL(audioURL);if(input.files[0]){audioURL=URL.createObjectURL(input.files[0]);$('testAudio').src=audioURL;$('testAudio').classList.remove('hidden');resize()}}
+function previewReport(){let t=T(),s=t.report.sections.filter(r=>r.visible&&t.modules.some(m=>m.id===r.id));let d=$('dialog');d.innerHTML=`<div class="row between"><h2>Report layout preview</h2><button class="btn mini" onclick="$('dialog').close()">✕</button></div><p class="muted" style="margin:12px 0">Preview only · no AI analysis has been run.</p><p class="small muted" style="margin-bottom:12px">${esc(t.report.detail)} detail · Evidence ${t.report.evidence?'shown':'hidden'} · Scores ${t.report.scores?'shown':'hidden'} · Transcript/audio ${t.report.transcript?'shown':'hidden'}</p><div class="stack">${s.map((r,i)=>`<div class="panel"><h3>${i+1}. ${esc(r.name)}</h3><p class="small muted">${esc(t.modules.find(m=>m.id===r.id).objective)}</p><div class="small muted">Generated findings will appear here.</div></div>`).join('')}</div>`;d.showModal()}
+function resize(){if(window.parent!==window)window.parent.postMessage({beatmateHeight:document.documentElement.scrollHeight},'*')}
+window.addEventListener('message',e=>{if(e.source===window.parent&&['analysis','knowledge','platform'].includes(e.data?.beatmateArea)){selectArea(e.data.beatmateArea);return}if(e.source===window.parent&&e.data?.beatmateRestore?.templates?.length){state=mergeReportSettings(e.data.beatmateRestore);saved=clone(state);active=state.templates[0].id;dirty=false;render()}});window.addEventListener('resize',resize);new ResizeObserver(resize).observe(document.body);render();if(window.parent!==window)window.parent.postMessage({beatmateReady:true},'*');
+</script></body></html>

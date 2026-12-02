@@ -1,0 +1,274 @@
+"""Direct LiteLLM Python SDK integration; no proxy service or gateway credentials."""
+
+import base64
+import importlib
+import json
+import os
+import threading
+import time
+from pathlib import Path
+
+import yaml
+from dotenv import dotenv_values
+
+from backend.app.core.errors import AppError
+from backend.app.core.settings import ROOT, get_settings
+
+
+class LLMError(AppError):
+    def __init__(self, message, transient=False, http_status=None):
+        super().__init__(message, 503, "llm_error")
+        self.transient = transient
+        self.http_status = http_status
+        self.metrics = {}
+
+
+class LLMClient:
+    def __init__(self, settings=None, sdk=None):
+        self.settings = settings or get_settings()
+        self._sdk = sdk
+        self._cache = None
+        self._expires = 0
+        self._lock = threading.Lock()
+
+    @property
+    def sdk(self):
+        if self._sdk is None:
+            os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+            try:
+                self._sdk = importlib.import_module("litellm")
+            except ImportError as error:
+                raise LLMError(
+                    "Install requirements.txt in the backend/worker environment to enable the LiteLLM SDK."
+                ) from error
+        return self._sdk
+
+    def declarations(self):
+        path = Path(self.settings.model_config_file)
+        if not path.is_absolute():
+            path = ROOT / path
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or not data:
+                raise ValueError()
+            for item in data.values():
+                if (
+                    not isinstance(item, dict)
+                    or not isinstance(item.get("model"), str)
+                    or "/" not in item["model"]
+                    or not isinstance(item.get("api_key_env"), str)
+                ):
+                    raise ValueError()
+            return data
+        except (OSError, ValueError, yaml.YAMLError) as error:
+            raise LLMError(
+                "Invalid model registry. Configure MODEL_CONFIG_FILE with provider-prefixed models and api_key_env names."
+            ) from error
+
+    def credential(self, entry):
+        name = entry["api_key_env"]
+        if hasattr(self.settings, name.lower()):
+            return getattr(self.settings, name.lower())
+        return os.environ.get(name) or dotenv_values(ROOT / ".env").get(name) or ""
+
+    def discover(self, refresh=False):
+        with self._lock:
+            if not refresh and self._cache is not None and time.monotonic() < self._expires:
+                return self._cache
+            sdk = self.sdk
+            models = []
+            for alias, entry in self.declarations().items():
+                try:
+                    metadata = sdk.get_model_info(entry["model"])
+                except Exception:
+                    metadata = {}
+                overrides = entry.get("capabilities", {})
+
+                def capability(key, metadata=metadata, overrides=overrides):
+                    return overrides.get(key, metadata.get(key)) is True
+
+                structured = capability("supports_response_schema")
+                output = overrides.get("text_output", metadata.get("mode") in {"chat", "completion"}) is True
+                context = overrides.get("max_input_tokens") or metadata.get("max_input_tokens") or 0
+                models.append(
+                    {
+                        "alias": alias,
+                        "model": entry["model"],
+                        "display_name": entry.get("display_name", alias),
+                        "provider": entry["model"].split("/", 1)[0],
+                        "credential_configured": bool(self.credential(entry)),
+                        "audio_eligible": capability("supports_audio_input") and structured and output,
+                        "reasoning_eligible": structured
+                        and output
+                        and context >= self.settings.min_reasoning_context_tokens,
+                        "capabilities": {
+                            "audio_input": capability("supports_audio_input"),
+                            "structured_output": structured,
+                            "text_output": output,
+                            "max_input_tokens": context,
+                        },
+                        "metadata_source": "declaration" if overrides else "sdk",
+                        "transport": entry.get("transport", "inline"),
+                        "audio_formats": entry.get("audio_formats", ["mp3", "wav"]),
+                        "max_audio_bytes": entry.get("max_audio_bytes", 12 * 1024 * 1024),
+                        "max_file_bytes": entry.get("max_file_bytes", 200 * 1024 * 1024),
+                        "max_audio_seconds": entry.get("max_audio_seconds", 3600),
+                        "max_output_tokens": entry.get(
+                            "max_output_tokens", min(metadata.get("max_output_tokens") or 16384, 65536)
+                        ),
+                    }
+                )
+            self._cache = {
+                "sdk_available": True,
+                "connected": any(m["credential_configured"] for m in models),
+                "models": models,
+                "cache_seconds": 60,
+                "access_verified": False,
+                "message": "Local SDK metadata only; provider access requires a live audio check.",
+            }
+            self._expires = time.monotonic() + 60
+            return self._cache
+
+    def require_model(self, alias, stage):
+        key = "audio_eligible" if stage in {"pass1", "verification"} else "reasoning_eligible"
+        model = next((m for m in self.discover()["models"] if m["alias"] == alias), None)
+        if not model or not model[key]:
+            raise LLMError(
+                f"Model alias '{alias}' is unavailable or lacks {stage} capabilities. Update the model registry and refresh models."
+            )
+        return model
+
+    def options(self, alias):
+        entry = self.declarations().get(alias)
+        if not entry:
+            raise LLMError(f"Unknown model alias '{alias}'. Refresh model settings.")
+        credential = self.credential(entry)
+        if not credential:
+            raise LLMError(
+                f"Set {entry['api_key_env']} in the backend/worker environment before processing recordings."
+            )
+        return {
+            "model": entry["model"],
+            "api_key": credential,
+            "timeout": self.settings.ai_timeout_seconds,
+            "num_retries": 0,
+        }
+
+    def complete(self, alias, messages, schema, max_tokens):
+        options = self.options(alias)
+        try:
+            response = self.sdk.completion(
+                **options,
+                messages=messages,
+                response_format={
+                    "type": "json_schema",
+                    "json_schema": {
+                        "name": schema.__name__,
+                        "strict": True,
+                        "schema": schema.model_json_schema(),
+                    },
+                },
+                max_tokens=max_tokens,
+                stream=False,
+                drop_params=False,
+            )
+        except Exception as error:
+            status = getattr(error, "status_code", None)
+            transient = status in {408, 429, 500, 502, 503, 504} or type(error).__name__ in {
+                "Timeout",
+                "APIConnectionError",
+            }
+            raise LLMError(
+                f"LiteLLM SDK inference failed ({type(error).__name__}{', HTTP ' + str(status) if status else ''}). Check provider credentials, model access and audio/schema compatibility.",
+                transient,
+                status,
+            ) from error
+        metrics = {}
+        try:
+            data = response if isinstance(response, dict) else response.model_dump()
+            usage = data.get("usage") or {}
+            hidden = getattr(response, "_hidden_params", {}) or {}
+            cost = hidden.get("response_cost")
+            estimated = False
+            if cost is None:
+                try:
+                    cost = self.sdk.completion_cost(completion_response=response, model=options["model"])
+                    estimated = cost is not None
+                except Exception:
+                    pass
+            metrics = {
+                "provider_model": data.get("model"),
+                "input_tokens": usage.get("prompt_tokens"),
+                "output_tokens": usage.get("completion_tokens"),
+                "cost": cost,
+                "details": {
+                    "usage": usage,
+                    "request_id": data.get("id"),
+                    "cost_type": "estimated"
+                    if estimated
+                    else "reported"
+                    if cost is not None
+                    else "unavailable",
+                },
+            }
+            choice = data["choices"][0]
+            if choice.get("finish_reason") != "stop":
+                raise LLMError(
+                    "AI response was truncated, blocked or unfinished. Use a shorter recording or a larger model output limit."
+                )
+            content = choice["message"].get("content")
+            if not content:
+                raise LLMError("AI response was empty or refused; no report was created.")
+            return schema.model_validate_json(content), metrics
+        except LLMError as error:
+            error.metrics = metrics
+            raise
+        except (ValueError, KeyError, IndexError, TypeError) as error:
+            failure = LLMError(
+                "AI returned invalid structured output; validation failed and no report was created."
+            )
+            failure.metrics = metrics
+            raise failure from error
+
+    def audio_part(self, data, audio_format):
+        return {
+            "type": "input_audio",
+            "input_audio": {"data": base64.b64encode(data).decode(), "format": audio_format},
+        }
+
+    def upload_file(self, alias, data, audio_format):
+        options = self.options(alias)
+        provider = options.pop("model").split("/", 1)[0]
+        mime = {"mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg"}.get(audio_format, "audio/mp4")
+        try:
+            response = self.sdk.create_file(
+                file=("recording." + audio_format, data, mime),
+                purpose="user_data",
+                custom_llm_provider=provider,
+                **options,
+            )
+            file_id = response["id"] if isinstance(response, dict) else response.id
+            return json.dumps({"alias": alias, "provider": provider, "id": file_id})
+        except Exception as error:
+            raise LLMError(
+                "LiteLLM SDK file upload failed. Verify file-input support for the selected provider and model."
+            ) from error
+
+    def file_part(self, reference):
+        return {"type": "file", "file": {"file_id": json.loads(reference)["id"]}}
+
+    def delete_file(self, reference):
+        try:
+            record = json.loads(reference)
+            options = self.options(record["alias"])
+            options.pop("model")
+            self.sdk.file_delete(file_id=record["id"], custom_llm_provider=record["provider"], **options)
+        except Exception as error:
+            if getattr(error, "status_code", None) == 404:
+                return
+            raise LLMError(
+                "Provider file cleanup failed; the worker will retry. Legacy proxy file references require the original proxy for cleanup."
+            ) from error
+
+
+llm = LLMClient()

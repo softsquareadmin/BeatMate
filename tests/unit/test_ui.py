@@ -1,0 +1,197 @@
+import copy
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from frontend.services import api
+
+
+@pytest.fixture
+def ui_api(monkeypatch, config):
+    """TEST MODE API transport for UI interaction tests; no production fallback."""
+    row = {
+        "id": "20000000-0000-0000-0000-000000000001",
+        "name": config.name,
+        "definition": config.model_dump(),
+        "revision": 0,
+        "published_version": 0,
+    }
+    saved = []
+
+    def get(path, **kwargs):
+        if path == "/configurations":
+            return [copy.deepcopy(row)]
+        if path.endswith("/versions"):
+            return []
+        if path == "/knowledge/company":
+            return {
+                "name": "TEST MODE company",
+                "industry": "FMCG",
+                "business_type": "Manufacturer",
+                "aliases": [],
+                "context": "Test only",
+                "report_language": "English",
+            }
+        if path.endswith("/csv/export"):
+            return b"name,brand\n"
+        if path in ("/knowledge/products", "/knowledge/schemes", "/sessions"):
+            return []
+        if path == "/platform/models":
+            return {
+                "connected": True,
+                "models": [
+                    {
+                        "alias": "test-audio",
+                        "display_name": "TEST MODE Audio",
+                        "provider": "test",
+                        "audio_eligible": True,
+                        "reasoning_eligible": True,
+                        "metadata_source": "test",
+                    }
+                ],
+            }
+        if path == "/platform/settings":
+            return {
+                "audio_model": "test-audio",
+                "reasoning_model": "test-audio",
+                "max_retries": 2,
+                "supplementary_audio_verification": False,
+                "retention_days": 90,
+            }
+        raise AssertionError("Unexpected test API path " + path)
+
+    def put(path, **kwargs):
+        saved.append((path, copy.deepcopy(kwargs["json"])))
+        if "definition" in kwargs["json"]:
+            row["definition"] = copy.deepcopy(kwargs["json"]["definition"])
+            row["revision"] += 1
+            return copy.deepcopy(row)
+        return kwargs["json"]
+
+    monkeypatch.setattr(api, "get", get)
+    monkeypatch.setattr(api, "put", put)
+    monkeypatch.setattr(api, "post", lambda path, **kwargs: {"valid": True, "issues": []})
+    return saved
+
+
+def assert_clean(app):
+    assert not app.exception, [exception.message for exception in app.exception]
+
+
+def test_all_navigation_pages_render(ui_api):
+    app = AppTest.from_file("frontend/app.py").run()
+    assert_clean(app)
+    assert app.button[0].disabled  # no recording or visit fields
+    assert not app.checkbox
+    assert not app.expander
+    for page in [
+        "Configurations",
+        "Business Knowledge",
+        "Platform Administration",
+        "Recent Sessions",
+        "Live Session",
+        "Shelf Photo",
+    ]:
+        app.radio(key="navigation").set_value(page).run(timeout=10)
+        assert_clean(app)
+
+
+def test_configuration_tabs_and_draft_save(ui_api):
+    app = AppTest.from_file("frontend/app.py").run()
+    app.radio(key="navigation").set_value("Configurations").run()
+    assert_clean(app)
+    name = next(widget for widget in app.text_input if widget.label == "Configuration name")
+    name.set_value("My custom sales visit").run()
+    next(button for button in app.button if button.label == "Save configuration").click().run()
+    assert_clean(app)
+    assert ui_api[-1][1]["definition"]["name"] == "My custom sales visit"
+    for tab in [
+        "Conversation Roles",
+        "Evaluation & Scoring",
+    ]:
+        app.radio(key="config_tab").set_value(tab).run(timeout=20)
+        assert_clean(app)
+    assert "Analysis Modules" not in app.radio(key="config_tab").options
+    assert "Categories" not in app.radio(key="config_tab").options
+    assert not any("category" in button.label.lower() for button in app.button)
+    assert not app.toggle
+    assert not any(widget.label == "Applicability condition" for widget in app.text_area)
+    assert any(widget.label == "Evaluation instructions" for widget in app.text_area)
+    assert not any("Report preferences" in widget.label for widget in app.selectbox)
+
+
+def test_knowledge_sections_render(ui_api):
+    app = AppTest.from_file("frontend/app.py").run()
+    app.radio(key="navigation").set_value("Business Knowledge").run()
+    for label in ["Products & Brands", "Schemes & Promotions", "Company Profile"]:
+        next(button for button in app.button if button.label == label).click().run()
+        assert_clean(app)
+
+
+def test_populated_products_and_row_actions(ui_api, monkeypatch):
+    original_get = api.get
+    product = {
+        "id": "test-product",
+        "name": "Maida",
+        "data": {
+            "sku": "",
+            "name": "Maida",
+            "brand": "Naga",
+            "packs": ["500g", "1kg"],
+            "aliases": ["Maida Maavu"],
+            "benefits": "",
+        },
+    }
+    monkeypatch.setattr(
+        api,
+        "get",
+        lambda path, **kwargs: [product] if path == "/knowledge/products" else original_get(path, **kwargs),
+    )
+    app = AppTest.from_file("frontend/app.py").run()
+    app.radio(key="navigation").set_value("Business Knowledge").run()
+    next(button for button in app.button if button.label == "Products & Brands").click().run()
+    assert_clean(app)
+    app.button(key="edit_product:test-product").click().run()
+    assert_clean(app)
+    assert next(widget for widget in app.text_input if widget.label == "Product name").value == "Maida"
+    app.button(key="delete_product:test-product").click().run()
+    assert_clean(app)
+    assert any(button.label == "Delete permanently" for button in app.button)
+
+
+def test_audio_test_dialog_uses_separate_upload_state_and_saves_changes(ui_api):
+    app = AppTest.from_file("frontend/app.py").run()
+    main_key = app.session_state["upload_key:main"]
+    app.radio(key="navigation").set_value("Configurations").run()
+    name = next(widget for widget in app.text_input if widget.label == "Configuration name")
+    name.set_value("Unsaved change").run()
+    next(button for button in app.button if button.label == "Test").click().run()
+    assert_clean(app)
+    assert ui_api[-1][1]["definition"]["name"] == "Unsaved change"
+    assert not any(widget.label in ("Salesperson name", "Store name") for widget in app.text_input)
+    assert not app.date_input
+    assert next(button for button in app.button if button.label == "Generate report").disabled
+    assert app.session_state["upload_key:test:20000000-0000-0000-0000-000000000001"] != main_key
+
+
+@pytest.mark.parametrize("action", ["Duplicate", "Delete"])
+def test_configuration_actions_require_confirmation(ui_api, monkeypatch, action):
+    requests = []
+    monkeypatch.setattr(api, "post", lambda path, **kwargs: requests.append(path) or {"id": "copy"})
+    monkeypatch.setattr(api, "delete", lambda path, **kwargs: requests.append(path))
+    app = AppTest.from_file("frontend/app.py").run()
+    app.radio(key="navigation").set_value("Configurations").run()
+    config_id = "20000000-0000-0000-0000-000000000001"
+    app.button(key=action.lower() + ":" + config_id).click().run()
+    assert_clean(app)
+    assert not requests
+    # AppTest reruns the full script for dialog events; mount the dialog directly
+    # to exercise its confirmation without relying on browser fragment dispatch.
+    app = AppTest.from_string(
+        "from frontend.views.configurations import configuration_action\n"
+        "from frontend.services import api\n"
+        f"configuration_action(api.get('/configurations')[0], {action!r})\n"
+    ).run()
+    next(button for button in app.button if button.label == "Confirm " + action.lower()).click().run()
+    assert_clean(app)
+    assert requests == [f"/configurations/{config_id}" + ("/duplicate" if action == "Duplicate" else "")]

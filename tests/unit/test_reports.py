@@ -1,0 +1,73 @@
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from backend.app.core.analysis_policy import analysis_policy
+from backend.app.services import report_presentation as presentation_service
+from backend.app.services.reports import export_json, export_pdf
+from frontend.services import api
+
+
+@pytest.fixture
+def report_payload(config, analysis):
+    analysis.findings[0].kind = "explicit"
+    analysis.findings[0].text = "The retailer requested more stock."
+    result = analysis.model_dump(mode="json")
+    definition = config.model_dump(mode="json")
+    return {
+        "session": {"is_test": True, "name": "Test recording", "salesperson": "Test Rep", "store": "Test Shop", "recording_date": "2026-12-02"},
+        "run": {"config_snapshot": definition, "configuration_version": None, "created_at": "2026-12-02T12:00:00"},
+        "analysis": result,
+        "presentation": presentation_service.report_presentation(definition, result, None),
+    }
+
+
+def test_server_policy_controls_scope_and_presentation(report_payload, monkeypatch):
+    policy = analysis_policy()
+    policy["modules"][1]["include_in_report"] = False
+    policy["modules"][0]["name"] = "Backend summary"
+    policy["presentation"]["show_scores"] = False
+    policy["presentation"]["show_finding_kind"] = False
+    monkeypatch.setattr(presentation_service, "analysis_policy", lambda: policy)
+    definition = report_payload["run"]["config_snapshot"]
+    definition["modules"][0]["name"] = "Ignored client title"
+    definition["modules"][0]["include_in_report"] = False
+    presentation = presentation_service.report_presentation(definition, report_payload["analysis"], 75)
+    assert presentation["sections"][0]["title"] == "Backend summary"
+    assert "products" not in [section["id"] for section in presentation["sections"]]
+    assert presentation["sections"][0]["findings"][0]["kind"] == ""
+    assert not presentation["show_scores"]
+    assert presentation["overall_score"] is None
+    assert not presentation["evaluations"]
+
+
+def test_exports_use_server_presentation_without_citations(report_payload):
+    assert export_pdf(report_payload).startswith(b"%PDF")
+    data = export_json(report_payload).decode()
+    assert "The retailer requested more stock." in data
+    assert "segment_ids" not in data
+    assert "related_finding_ids" not in data
+    assert "evidence_provenance" not in data
+    assert "report" not in report_payload["run"]["config_snapshot"]
+
+
+@pytest.mark.parametrize("report_only", [True, False])
+def test_report_ui_has_no_preferences_or_citations(report_payload, monkeypatch, report_only):
+    paths = []
+
+    def get(path, **kwargs):
+        paths.append(path)
+        return report_payload
+
+    monkeypatch.setattr(api, "get", get)
+    app = AppTest.from_string(
+        "from frontend.views.report import render_report\n"
+        f"render_report('session', 'run', report_only={report_only!r})"
+    ).run(timeout=10)
+    assert not app.exception
+    assert paths == ["/sessions/session/runs/run/report"]
+    assert any("The retailer requested more stock." in item.value for item in app.markdown)
+    assert not app.selectbox
+    assert not any(item.label in ("Report display preferences", "Transcript & audio") for item in app.expander)
+    assert not any("evidence" in button.label.lower() for button in app.button)
+    assert bool(app.expander) is not report_only

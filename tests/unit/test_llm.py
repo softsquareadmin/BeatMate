@@ -1,0 +1,169 @@
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+from backend.app.core.settings import Settings
+from backend.app.integrations.litellm.client import LLMClient, LLMError
+from backend.app.schemas.evidence import EvidencePackage
+
+
+class FakeSDK:
+    """Explicit TEST MODE SDK; never calls an AI provider."""
+
+    def __init__(self):
+        self.calls = []
+        self.metadata = {
+            "gemini/audio": {
+                "supports_audio_input": True,
+                "supports_response_schema": True,
+                "mode": "chat",
+                "max_input_tokens": 100000,
+            },
+            "openai/text": {
+                "supports_audio_input": False,
+                "supports_response_schema": True,
+                "mode": "chat",
+                "max_input_tokens": 100000,
+            },
+        }
+        self.response = {}
+        self.error = None
+        self.cost = 0.01
+
+    def get_model_info(self, model):
+        self.calls.append(("metadata", model))
+        return self.metadata.get(model, {})
+
+    def completion(self, **kwargs):
+        self.calls.append(("completion", kwargs))
+        if self.error:
+            raise self.error
+        return self.response
+
+    def completion_cost(self, **kwargs):
+        return self.cost
+
+    def create_file(self, **kwargs):
+        self.calls.append(("create_file", kwargs))
+        return SimpleNamespace(id="https://generativelanguage.googleapis.com/v1beta/files/TEST")
+
+    def file_delete(self, **kwargs):
+        self.calls.append(("file_delete", kwargs))
+
+
+@pytest.fixture
+def sdk_client(tmp_path):
+    registry = tmp_path / "models.yaml"
+    registry.write_text(
+        yaml.safe_dump(
+            {
+                "audio": {"model": "gemini/audio", "api_key_env": "GEMINI_API_KEY"},
+                "text": {"model": "openai/text", "api_key_env": "OPENAI_API_KEY"},
+                "unknown": {"model": "gemini/unknown", "api_key_env": "GEMINI_API_KEY"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    sdk = FakeSDK()
+    return LLMClient(
+        Settings(_env_file=None, gemini_api_key="TEST-PROVIDER-KEY", model_config_file=str(registry)), sdk
+    )
+
+
+def response(evidence, finish="stop"):
+    return {
+        "model": "actual-provider-id",
+        "choices": [{"finish_reason": finish, "message": {"content": evidence.model_dump_json()}}],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 20},
+    }
+
+
+def test_model_registry_filtered_by_sdk_metadata_and_cached(sdk_client):
+    result = sdk_client.discover()
+    assert [m["alias"] for m in result["models"] if m["audio_eligible"]] == ["audio"]
+    assert [m["alias"] for m in result["models"] if m["reasoning_eligible"]] == ["audio", "text"]
+    assert result["access_verified"] is False
+    sdk_client.discover()
+    assert len(sdk_client.sdk.calls) == 3
+    sdk_client.discover(refresh=True)
+    assert len(sdk_client.sdk.calls) == 6
+
+
+def test_uncertain_audio_metadata_fails_closed(sdk_client):
+    sdk_client.sdk.metadata["gemini/audio"]["supports_audio_input"] = None
+    assert not sdk_client.discover()["models"][0]["audio_eligible"]
+
+
+def test_direct_sdk_preserves_audio_schema_and_disables_retries(sdk_client, evidence):
+    sdk_client.sdk.response = response(evidence)
+    part = sdk_client.audio_part(b"TEST AUDIO", "wav")
+    package, metrics = sdk_client.complete(
+        "audio", [{"role": "user", "content": [part]}], EvidencePackage, 1000
+    )
+    assert package == evidence
+    options = next(call[1] for call in sdk_client.sdk.calls if call[0] == "completion")
+    assert options["model"] == "gemini/audio"
+    assert options["api_key"] == "TEST-PROVIDER-KEY"
+    assert options["num_retries"] == 0 and options["drop_params"] is False
+    assert options["response_format"]["json_schema"]["strict"]
+    assert options["messages"][0]["content"][0]["type"] == "input_audio"
+    assert metrics["provider_model"] == "actual-provider-id"
+    assert metrics["cost"] == 0.01 and metrics["details"]["cost_type"] == "estimated"
+
+
+@pytest.mark.parametrize("status, transient", [(400, False), (401, False), (429, True), (503, True)])
+def test_sdk_errors_never_fabricate_success(sdk_client, status, transient):
+    error = RuntimeError("TEST MODE error")
+    error.status_code = status
+    sdk_client.sdk.error = error
+    with pytest.raises(LLMError) as failure:
+        sdk_client.complete("audio", [], EvidencePackage, 1000)
+    assert failure.value.transient == transient
+    assert "TEST MODE error" not in str(failure.value)
+
+
+def test_truncated_output_rejected(sdk_client, evidence):
+    sdk_client.sdk.response = response(evidence, "length")
+    with pytest.raises(LLMError, match="truncated"):
+        sdk_client.complete("audio", [], EvidencePackage, 1000)
+
+
+def test_sdk_files_use_provider_key_and_native_reference(sdk_client):
+    reference = sdk_client.upload_file("audio", b"TEST AUDIO", "wav")
+    assert sdk_client.file_part(reference)["file"]["file_id"].endswith("/files/TEST")
+    sdk_client.delete_file(reference)
+    creation = next(call[1] for call in sdk_client.sdk.calls if call[0] == "create_file")
+    deletion = next(call[1] for call in sdk_client.sdk.calls if call[0] == "file_delete")
+    assert creation["custom_llm_provider"] == deletion["custom_llm_provider"] == "gemini"
+    assert deletion["api_key"] == "TEST-PROVIDER-KEY"
+
+
+def test_invalid_output_retains_usage(sdk_client, evidence):
+    sdk_client.sdk.response = response(evidence)
+    sdk_client.sdk.response["choices"][0]["message"]["content"] = "not JSON"
+    with pytest.raises(LLMError) as failure:
+        sdk_client.complete("audio", [], EvidencePackage, 1000)
+    assert failure.value.metrics["input_tokens"] == 10
+
+
+def test_missing_credentials_fail_before_inference(sdk_client, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    sdk_client.settings.gemini_api_key = ""
+    assert sdk_client.discover()["models"][0]["credential_configured"] is False
+    with pytest.raises(LLMError, match="GEMINI_API_KEY"):
+        sdk_client.complete("audio", [], EvidencePackage, 1000)
+    assert not any(call[0] == "completion" for call in sdk_client.sdk.calls)
+
+
+def test_unavailable_cost_stays_null(sdk_client, evidence):
+    sdk_client.sdk.response = response(evidence)
+    sdk_client.sdk.cost = None
+    _, metrics = sdk_client.complete("audio", [], EvidencePackage, 1000)
+    assert metrics["cost"] is None and metrics["details"]["cost_type"] == "unavailable"
+
+
+def test_invalid_registry_reports_configuration_error(sdk_client):
+    sdk_client.settings.model_config_file = "nonexistent-model-registry.yaml"
+    with pytest.raises(LLMError, match="registry"):
+        sdk_client.discover()

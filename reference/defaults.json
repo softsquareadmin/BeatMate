@@ -1,0 +1,234 @@
+{
+  "modDefs": [
+    [
+      "overview",
+      "Visit Overview",
+      "Summarize key discussion points, outcomes and commitments.",
+      [
+        "Conversation summary",
+        "Visit outcome",
+        "Key highlights"
+      ]
+    ],
+    [
+      "products",
+      "Product & Order Intelligence",
+      "Track products, quantities and verbal order outcomes.",
+      [
+        "Products and pack sizes",
+        "Initial and final quantities",
+        "Accepted, rejected and deferred products",
+        "Upselling and cross-selling",
+        "Price concerns"
+      ]
+    ],
+    [
+      "schemes",
+      "Scheme & Promotion Intelligence",
+      "Assess communication and purchase influence.",
+      [
+        "Schemes communicated",
+        "Accuracy against approved scheme",
+        "Paid versus free quantity",
+        "Scheme-driven conversion or upselling",
+        "Missed applicable schemes"
+      ]
+    ],
+    [
+      "retailer",
+      "Retailer Intelligence",
+      "Understand retailer needs and stated buying behaviour.",
+      [
+        "Purchase drivers",
+        "Regular versus scheme-driven buying",
+        "Inventory and supply concerns",
+        "Credit and payment concerns",
+        "Switching conditions"
+      ]
+    ],
+    [
+      "competition",
+      "Competitive & Market Intelligence",
+      "Capture competitor information by brand and product. Identify competitor names from the conversation; do not invent or assume brand ownership.",
+      [
+        "Competitor brands and products",
+        "Retailer-reported price and margin",
+        "Preference reasons",
+        "Rep counter-arguments",
+        "Objection resolution"
+      ]
+    ],
+    [
+      "performance",
+      "Salesperson Performance & Coaching",
+      "Evaluate behaviours against the selected rubric.",
+      [
+        "Scorecard",
+        "Strengths and coaching gaps",
+        "Evidence-backed recommendations"
+      ]
+    ],
+    [
+      "actions",
+      "Action Items & Next Visit Strategy",
+      "Separate agreed commitments from recommendations.",
+      [
+        "Agreed commitments",
+        "Unresolved issues",
+        "Suggested follow-ups",
+        "Next visit opportunities"
+      ]
+    ]
+  ],
+  "criterionDefs": [
+    [
+      "Needs discovery",
+      15,
+      "When retailer needs can be assessed",
+      "Asks relevant questions and adapts the pitch to stated requirements."
+    ],
+    [
+      "Product knowledge & positioning",
+      15,
+      "When products are discussed",
+      "Explains relevant benefits accurately and connects them to retailer needs."
+    ],
+    [
+      "Scheme explanation",
+      15,
+      "When an eligible offer is relevant",
+      "Explains offer terms, eligibility and paid/free quantities accurately."
+    ],
+    [
+      "Value & profitability communication",
+      10,
+      "When price or margin is relevant",
+      "Explains commercial value using accurate information."
+    ],
+    [
+      "Objection handling",
+      15,
+      "When a meaningful objection is raised",
+      "Acknowledges the concern, explores it and offers a relevant response."
+    ],
+    [
+      "Upselling & cross-selling",
+      10,
+      "When a relevant opportunity exists",
+      "Suggests appropriate quantities or complementary products without pressure."
+    ],
+    [
+      "Communication & listening",
+      10,
+      "When speaker roles and audio are sufficiently clear",
+      "Uses clear language, relevant questions and observable listening behaviour."
+    ],
+    [
+      "Closing & commitment",
+      10,
+      "When an order or next step is appropriate",
+      "Confirms quantities and agreed next steps."
+    ]
+  ],
+  "catDefs": [
+    [
+      "objections",
+      "Retailer objections",
+      [
+        "Price concern",
+        "Retailer margin",
+        "Customer demand",
+        "Product quality",
+        "Availability & supply",
+        "Credit & payment",
+        "Pack size",
+        "Other"
+      ]
+    ],
+    [
+      "preferences",
+      "Competitor preferences",
+      [
+        "Price",
+        "Brand loyalty",
+        "Regional preference",
+        "Retailer margin",
+        "Consumer demand",
+        "Quality",
+        "Promotions",
+        "Supply",
+        "Other"
+      ]
+    ],
+    [
+      "drivers",
+      "Purchase drivers",
+      [
+        "Regular demand",
+        "Scheme",
+        "Price",
+        "Margin",
+        "Quality",
+        "Customer demand",
+        "Unknown"
+      ]
+    ],
+    [
+      "scheme_outcomes",
+      "Scheme outcomes",
+      [
+        "Scheme-driven conversion",
+        "Scheme-driven upselling",
+        "Regular purchase",
+        "No influence",
+        "Rejected",
+        "Not communicated",
+        "Undetermined"
+      ]
+    ],
+    [
+      "product_outcomes",
+      "Product outcomes",
+      [
+        "Accepted",
+        "Rejected",
+        "Deferred",
+        "Undecided",
+        "Discussed only"
+      ]
+    ],
+    [
+      "visit_outcomes",
+      "Visit outcomes",
+      [
+        "Verbal order commitment",
+        "Partial commitment",
+        "No order",
+        "Follow-up required",
+        "Unknown"
+      ]
+    ]
+  ],
+  "rubric": [
+    [
+      "9–10",
+      "Consistently meets the criterion with clear supporting evidence."
+    ],
+    [
+      "7–8",
+      "Mostly meets the criterion; minor gaps remain."
+    ],
+    [
+      "4–6",
+      "Partially meets the criterion; meaningful gaps remain."
+    ],
+    [
+      "1–3",
+      "Limited demonstration of the expected behaviour."
+    ],
+    [
+      "0",
+      "Applicable behaviour was absent or clearly not demonstrated."
+    ]
+  ]
+}

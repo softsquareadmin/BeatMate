@@ -1,0 +1,157 @@
+# BeatMate
+
+Field sales conversation intelligence, rebuilt from the supplied v8 mockup using Streamlit, FastAPI, Supabase PostgreSQL/Storage and the **LiteLLM Python SDK**.
+
+```text
+Streamlit → FastAPI / persistent worker → LiteLLM Python SDK → AI provider
+                       ↕
+            Supabase PostgreSQL + private Storage
+```
+
+There is no separate LiteLLM server, proxy URL, master key, application gateway key or gateway database. The SDK runs inside the backend/worker environment. Only AI-provider credentials, such as `GEMINI_API_KEY`, are needed for inference.
+
+Implemented: Upload Recording, configuration editing, Business Knowledge, Platform Administration, Recent Sessions, backend-defined reports, PDF/JSON exports, reanalysis and persistent job recovery. Live Session and Shelf Photo remain reserved for future versions. There is no login, user administration or organization switching.
+
+## Install and configure
+
+Use Python 3.12. Run commands from this repository root:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+On macOS/Linux activate with `source .venv/bin/activate` and copy with `cp .env.example .env`. Existing installations should update dependencies with `python -m pip install -r requirements.txt` in the application environment. The old separate gateway environment is no longer used.
+
+Fill in these four values in your untracked `.env`:
+
+```dotenv
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=YOUR_BACKEND_ONLY_SERVICE_ROLE_KEY
+DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/postgres?sslmode=require
+GEMINI_API_KEY=YOUR_GOOGLE_API_KEY
+```
+
+Use the direct PostgreSQL connection or Supabase session pooler on port 5432. URL-encode special characters in the database password. `ACTIVE_ORGANIZATION_ID` defaults to the seeded single organization. Frontend configuration only needs `API_BASE_URL` (default `http://127.0.0.1:8000`). It never loads provider or Supabase credentials.
+
+Install FFmpeg, including `ffprobe`, on the backend/worker PATH for M4A/MP4 validation, conversion/compression and supplementary audio verification. MP4 must contain audio. Valid MP3/WAV/OGG can be inspected without FFmpeg. Temporary media files are deleted after processing.
+
+## Supabase initialization
+
+Run these files in the project's SQL Editor, in order:
+
+1. `database/schema.sql`
+2. `database/seed.sql`
+3. `database/storage_setup.sql`
+
+Setup is repeatable; seeds use stable IDs and `ON CONFLICT DO NOTHING` to preserve administrator edits. Nothing automatically changes the schema on startup. Initial setup is not a migration mechanism: review future schema changes explicitly.
+
+Recording uploads are limited to 50 MB in the UI and backend by default (`MAX_UPLOAD_SIZE_MB=50`). The private buckets are `recordings` and `report-exports`. The setup sets 200 MiB bucket limits; your project's global Storage limit may be lower and must also permit the upload. Files over 6 MiB use TUS with bounded offset recovery. Original paths are `organization_id/session_id/original/recording.ext`. PostgreSQL stores metadata/checksums, not recording binaries/base64. Playback uses short-lived signed URLs. Public database API roles receive no application-table grants.
+
+The illustrative Naga Foods seed is editable. The application is business-neutral. The initial configuration is a draft; publish it before uploading a normal business recording.
+
+Existing application tables and saved model aliases remain compatible with the SDK change. The historical `gateway_files` table name is retained solely for provider-file cleanup records; it does not require a gateway. Old pending proxy-managed file references, if any, must be cleaned up through their original proxy before retiring it.
+
+## Models and provider credentials
+
+`config/models.yaml` is the server-side model registry. The two stable aliases `beatmate-audio` and `beatmate-reasoning` initially map to `gemini/gemini-4-hydrogen`. They can point to different models. Each entry has a provider-prefixed SDK model ID and an `api_key_env` credential name. No provider keys are stored in YAML or the application database.
+
+Platform Administration reads registered entries and LiteLLM's installed capability metadata, cached for 60 seconds. **Refresh Models** rereads the registry and metadata. This lists configured SDK models; it does not claim those models are authorized on your provider account. Missing credentials are shown explicitly. Capability-unknown entries are excluded from processing dropdowns unless the administrator supplies verified `capabilities` overrides in the registry.
+
+Add another model by adding a registry entry, for example:
+
+```yaml
+another-reasoning-model:
+  model: openai/YOUR_ACTUAL_MODEL_ID
+  display_name: My reasoning model
+  api_key_env: OPENAI_API_KEY
+```
+
+Set the corresponding provider key in the backend/worker environment or `.env`, refresh models, then select an eligible alias. Audio models require native audio input, structured responses and text output. Reasoning models require structured text output and sufficient context. `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` are optional examples in `.env.example`; leave them blank when only using Gemini.
+
+The SDK receives `num_retries=0`; the PostgreSQL worker owns bounded retry attempts. Required audio and JSON-schema parameters are never intentionally dropped, and no model fallback occurs silently. Provider errors, missing credentials, blocked/truncated responses and invalid output produce explicit failures.
+
+The default inline native MP3/WAV limit is 12 MiB (leaving room for base64 expansion/instructions), with a one-hour duration limit. Larger recordings can be compressed to mono 16 kHz/48 kbps MP3. For verified provider file support, set the audio registry entry's `transport: provider_files`. Larger media then uses LiteLLM SDK `create_file`, completion file references and `file_delete`; no gateway database is needed. Persistent cleanup records allow retrying interrupted/failed provider-file deletion. Supabase remains the permanent original source. Automatic chunking/speaker reconciliation and long-decode continuation are outside V1; oversized/incomplete recordings fail explicitly.
+
+Local metadata does not verify provider entitlement. Run a real, billable native-audio check after configuring credentials:
+
+```powershell
+python scripts/check_models.py
+python scripts/check_models.py --audio C:\path\short-spoken-recording.wav
+# Optional provider-file transport check:
+python scripts/check_models.py --audio C:\path\short-spoken-recording.wav --provider-file
+```
+
+The last flag explicitly tests SDK provider-file upload/reference/deletion. The check validates native audio plus the structured evidence schema and reports the actual provider model.
+
+## Start the application
+
+In the application environment, either run:
+
+```powershell
+python scripts/start.py
+```
+
+Or use three terminals:
+
+```powershell
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
+python -m backend.app.workers.processing_worker
+python -m streamlit run frontend/app.py --server.address 127.0.0.1
+```
+
+Open http://127.0.0.1:8501. API docs are at http://127.0.0.1:8000/docs. `/health` checks the API process; `/health/ready` checks the database and active organization. Keep these unauthenticated development services on loopback or trusted internal interfaces. The launcher passes provider credentials only to the backend/worker and stops its services on Ctrl+C.
+
+## Processing and usage
+
+1. Configure Company Profile, own Products & Brands and dated Schemes & Promotions. CSV imports validate all rows before an atomic append; exported headings provide the expected format. List fields use `|` separators. Record IDs are used for edits.
+2. Edit general settings, conversation roles and scoring criteria/rubrics. Analysis modules, topics, categories, response types, section order and visibility are backend-owned in `config/analysis.yaml`; incoming configuration edits cannot override them. The footer Test button saves pending edits and opens an audio-only report modal using Test Rep and Test Shop. Draft tests use the real pipeline and are excluded from ordinary session listings unless requested. Published versions remain immutable; the publishing API requires weights totaling 100% and the required system outcome IDs.
+3. Upload a recording. FastAPI validates contents, size and duration, reserves an idempotent session, snapshots the configuration/dated business knowledge, stores the original and queues a persistent job. The upload UI does not request a consent confirmation; new uploads do not record an affirmative consent declaration.
+4. Pass 1 understands original audio directly through the SDK, separating speaker diarization from participant-role identification. It preserves original speech, English translation, approximate timestamps and uncertainty. The validated evidence package is stored independently.
+5. Pass 2 receives the stored conversation, backend-owned topics, categories, rubrics and approved knowledge. Findings, coaching and scores do not require transcript references or audio snippets. The worker does not create finding-to-segment reference rows or perform supplementary audio-clip verification.
+6. The backend rejects incomplete topic coverage, unknown categories, unsupported values and invalid scores. Applicable scores require a numeric score and a plain-language justification. It computes `10 × Σ(score × weight) / Σ(applicable weight)`, excluding not-applicable/not-assessable criteria. No assessable weight produces an unavailable score.
+7. Recent Sessions supports search/status filters, original recording playback, retries, historical runs, reanalysis, exports and confirmed deletion. Reanalysis preserves earlier reports. Usage/cost values remain unavailable when not supplied or calculable; SDK cost-map calculations are explicitly labeled estimates in stored metrics.
+
+The worker claims jobs with PostgreSQL `FOR UPDATE SKIP LOCKED`, renews leases, fences stale workers and persists stage completion. Pass 2 retries reuse completed evidence. Restarting the API or UI does not discard completed stages.
+
+`config/analysis.yaml` determines what to analyze and what to show. Backend-only module visibility controls presentation; enabled topics in hidden modules are still analyzed. The backend prepares report sections and scorecards, and both the UI and PDF render that presentation. There are no client-side report preferences, module editing controls, transcript citations or snippet playback. JSON/PDF exports contain the report without transcript evidence; internal conversation processing remains available for retries and reanalysis. Older saved configuration preferences and citation fields are ignored when read, so existing data needs no destructive migration.
+
+Scheme dates use the recording's business date in Asia/Kolkata. Territory-specific offers are excluded when territory is unknown. Spoken offers are not declared accurate/inaccurate without approved terms. Verbal order commitments are distinguished from fulfilled orders. Unknown brand ownership stays ambiguous; there is no competitor catalogue.
+
+## Retention
+
+Set retention in Platform Administration, then run cleanup periodically using your OS scheduler:
+
+```powershell
+python scripts/retention.py          # dry run
+python scripts/retention.py --apply  # permanently delete expired sessions and files
+```
+
+External files are deleted before cascading database rows; failures retain paths for retry. Active jobs cannot be deleted. Abandoned uploads can be deleted after one hour. Logs avoid full transcripts, recordings and credentials.
+
+## Validation
+
+The SDK migration passed 59 automated checks, including committed PostgreSQL integration tests and Streamlit interaction tests. A local intercepted-provider check also verified native WAV/MP3 and both structured response schemas through LiteLLM 1.111.1 in the application environment.
+
+```powershell
+python -m pytest
+python scripts/verify_sdk_translation.py
+python -m pip check
+```
+
+The translation check intercepts provider HTTP locally and verifies native WAV/MP3 plus both response schemas; it does not prove account access or analysis quality. Unit/Streamlit fixtures are explicit TEST MODE and are never production fallbacks.
+
+For committed PostgreSQL integration tests, configure a disposable database:
+
+```powershell
+$env:BEATMATE_TEST_DATABASE_URL = 'postgresql+psycopg://USER:PASSWORD@127.0.0.1:5432/TEST_DATABASE'
+python -m pytest tests/integration -v
+```
+
+Tests create and remove only their uniquely named schemas; SQLite is never used. Without this test database, integration checks are explicitly skipped. Optional lint/browser dependencies are in `requirements-dev.txt`. `scripts/generate_sql.py` regenerates initial SQL without connecting to a database. The supplied design, exact default topics/rubrics and font license remain in `reference/`.
+
+Live Supabase operations, provider entitlement, real-audio quality and optional provider-file account access still require verification with your credentials.
+
+References: [LiteLLM Python SDK](https://docs.litellm.ai/docs/), [Gemini integration](https://docs.litellm.ai/docs/providers/gemini), [Supabase PostgreSQL connections](https://supabase.com/docs/guides/database/connecting-to-postgres), [Supabase resumable uploads](https://supabase.com/docs/guides/storage/uploads/resumable-uploads).

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>BeatMate – Upload Recording</title>
+<script src="a56da99b-e5e7-49db-acb6-9cb85f89a050"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<style>/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/adfe12dc-72c1-4636-aa8d-fb85079a875a.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/a39dac40-669a-4fc1-80a8-a3714dc12856.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/2dc1236c-f7aa-4def-a7c4-ff8ba111425f.woff2") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/47617ace-8282-41d4-8ddc-10fe58acd471.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/6da9b42c-e928-41b9-9ae1-2b8ff27058eb.woff2") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/225c0aaa-3648-45ef-9e3e-a8b63096221e.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/59c96911-3cb7-413b-99f6-6c5d9269bcf8.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/adfe12dc-72c1-4636-aa8d-fb85079a875a.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/a39dac40-669a-4fc1-80a8-a3714dc12856.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/2dc1236c-f7aa-4def-a7c4-ff8ba111425f.woff2") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/47617ace-8282-41d4-8ddc-10fe58acd471.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/6da9b42c-e928-41b9-9ae1-2b8ff27058eb.woff2") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/225c0aaa-3648-45ef-9e3e-a8b63096221e.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/59c96911-3cb7-413b-99f6-6c5d9269bcf8.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/adfe12dc-72c1-4636-aa8d-fb85079a875a.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/a39dac40-669a-4fc1-80a8-a3714dc12856.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/2dc1236c-f7aa-4def-a7c4-ff8ba111425f.woff2") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/47617ace-8282-41d4-8ddc-10fe58acd471.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/6da9b42c-e928-41b9-9ae1-2b8ff27058eb.woff2") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/225c0aaa-3648-45ef-9e3e-a8b63096221e.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/59c96911-3cb7-413b-99f6-6c5d9269bcf8.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/adfe12dc-72c1-4636-aa8d-fb85079a875a.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/a39dac40-669a-4fc1-80a8-a3714dc12856.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/2dc1236c-f7aa-4def-a7c4-ff8ba111425f.woff2") format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/47617ace-8282-41d4-8ddc-10fe58acd471.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/6da9b42c-e928-41b9-9ae1-2b8ff27058eb.woff2") format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/225c0aaa-3648-45ef-9e3e-a8b63096221e.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/59c96911-3cb7-413b-99f6-6c5d9269bcf8.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+<style>
+body{margin:0}
+a{color:#1D5BFF}a:hover{color:#0B3FCC}
+</style>
+</helmet>
+<div style="font-family: 'Inter', system-ui, sans-serif; background: #F3F6FB; color: #0F1B2D; box-sizing: border-box; min-height: 100%;">
+
+  <!-- Header -->
+  <div style="background: #0B2545; padding: 20px 48px 0; box-sizing: border-box;">
+    <div style="max-width: 1344px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+      <div style="display: flex; align-items: center; gap: 14px;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: #1D5BFF; display: flex; align-items: center; justify-content: center;">
+          <svg width="26" height="26" sc-camel-view-box="0 0 26 26" fill="none" aria-hidden="true">
+            <rect x="3" y="10" width="3" height="6" rx="1.5" fill="#fff"></rect>
+            <rect x="8.5" y="6" width="3" height="14" rx="1.5" fill="#fff"></rect>
+            <rect x="14" y="8" width="3" height="10" rx="1.5" fill="#fff"></rect>
+            <circle cx="21" cy="13" r="2.5" fill="#F5821F"></circle>
+          </svg>
+        </div>
+        <div>
+          <div style="font-size: 24px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.3px; line-height: 1.1;">BeatMate</div>
+          <div style="font-size: 13px; color: #B8C7E3; margin-top: 2px;">Field sales conversation and shelf assistant</div>
+        </div>
+      </div>
+      <div style="font-size: 13px; color: #B8C7E3;">A Softsquare product</div>
+    </div>
+    <div style="max-width: 1344px; margin: 18px auto 0; display: flex; flex-wrap: wrap; gap: 0 32px;">
+      <a href="#" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Live session</a>
+      <a href="Main.dc.html" style="padding: 14px 2px; font-size: 15px; font-weight: 600; color: #FFFFFF; text-decoration: none; border-bottom: 3px solid #F5821F;">Upload recording</a>
+      <a href="#" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Shelf photo</a>
+      <a href="#analysis" onclick="window.parent.postMessage({beatmateNav:'analysis'},'*');return false;" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Configurations</a>
+      <a href="#knowledge" onclick="window.parent.postMessage({beatmateNav:'knowledge'},'*');return false;" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Business Knowledge</a>
+      <a href="#platform" onclick="window.parent.postMessage({beatmateNav:'platform'},'*');return false;" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Platform Administration</a>
+      <a href="#" style="padding: 14px 2px; font-size: 15px; font-weight: 500; color: #C9D6EE; text-decoration: none; border-bottom: 3px solid transparent;">Recent sessions</a>
+    </div>
+  </div>
+
+  <!-- Page body -->
+  <div style="max-width: 1344px; margin: 0 auto; padding: 32px 48px 64px; box-sizing: border-box;">
+    <h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.5px;">Upload recording</h1>
+    <p style="margin: 8px 0 28px; font-size: 15px; color: #52607A; max-width: 720px;">Drop a recorded store visit. BeatMate scores it against your checklist and prepares the order summary.</p>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+
+      <!-- Left column -->
+      <div style="flex: 1 1 420px; max-width: 520px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+
+        <!-- Visit details -->
+        <section style="background: #FFFFFF; border: 1px solid #DCE3EE; border-radius: 16px; padding: 24px; box-shadow: 0 1px 2px rgba(11,37,69,0.05);">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 20px;">
+            <div style="width: 26px; height: 26px; border-radius: 50%; background: #0B2545; color: #fff; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center;">1</div>
+            <h2 style="margin: 0; font-size: 18px; font-weight: 600;">Visit details</h2>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 16px;">
+            <div>
+              <label for="cfg" style="display: block; font-size: 13px; font-weight: 600; color: #3A4963; margin-bottom: 6px;">Configuration</label>
+              <sc-raw-select id="cfg" sc-camel-default-value="fmcg" style="width: 100%; height: 44px; box-sizing: border-box; border: 1px solid #CBD5E4; border-radius: 10px; padding: 0 12px; font-size: 15px; font-family: inherit; background: #FFFFFF; color: #0F1B2D;">
+                <option value="fmcg">FMCG Store Visit – Naga Foods</option>
+                <option value="launch">New Product Launch Pitch</option>
+              </sc-raw-select>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 16px;">
+              <div style="flex: 1 1 180px; min-width: 0;">
+                <label for="rep" style="display: block; font-size: 13px; font-weight: 600; color: #3A4963; margin-bottom: 6px;">Salesperson name</label>
+                <input id="rep" type="text" sc-camel-default-value="Aadhavan" style="width: 100%; height: 44px; box-sizing: border-box; border: 1px solid #CBD5E4; border-radius: 10px; padding: 0 14px; font-size: 15px; font-family: inherit; color: #0F1B2D;">
+              </div>
+              <div style="flex: 1 1 180px; min-width: 0;">
+                <label for="store" style="display: block; font-size: 13px; font-weight: 600; color: #3A4963; margin-bottom: 6px;">Store name</label>
+                <input id="store" type="text" placeholder="e.g. Sri Murugan Stores" style="width: 100%; height: 44px; box-sizing: border-box; border: 1px solid #CBD5E4; border-radius: 10px; padding: 0 14px; font-size: 15px; font-family: inherit; color: #0F1B2D;">
+              </div>
+            </div>
+
+            <div>
+              <label for="lang" style="display: block; font-size: 13px; font-weight: 600; color: #3A4963; margin-bottom: 6px;">Audio language</label>
+              <sc-raw-select id="lang" sc-camel-default-value="mixed" style="width: 100%; height: 44px; box-sizing: border-box; border: 1px solid #CBD5E4; border-radius: 10px; padding: 0 12px; font-size: 15px; font-family: inherit; background: #FFFFFF; color: #0F1B2D;">
+                <option value="mixed">Tamil + English (mixed)</option>
+                <option value="ta">Tamil</option>
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+              </sc-raw-select>
+            </div>
+
+            <div>
+              <div style="font-size: 13px; font-weight: 600; color: #3A4963; margin-bottom: 6px;">Conversation type</div>
+              <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                <button type="button" aria-pressed="true" style="height: 40px; padding: 0 16px; border-radius: 10px; border: 1.5px solid #1D5BFF; background: #EAF1FF; color: #0B3FCC; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;">In-store</button>
+                <button type="button" aria-pressed="false" style="height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid #CBD5E4; background: #FFFFFF; color: #3A4963; font-size: 14px; font-weight: 500; font-family: inherit; cursor: pointer;">Phone call</button>
+                <button type="button" aria-pressed="false" style="height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid #CBD5E4; background: #FFFFFF; color: #3A4963; font-size: 14px; font-weight: 500; font-family: inherit; cursor: pointer;">WhatsApp audio</button>
+              </div>
+            </div>
+
+            <label style="display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: #3A4963; line-height: 1.4;">
+              <input type="checkbox" sc-camel-default-checked="{{ true }}" style="width: 18px; height: 18px; margin: 1px 0 0; accent-color: #1D5BFF;">
+              <span>I confirm the participants consented to this recording.</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Upload -->
+        <section style="background: #FFFFFF; border: 1px solid #DCE3EE; border-radius: 16px; padding: 24px; box-shadow: 0 1px 2px rgba(11,37,69,0.05);">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 20px;">
+            <div style="width: 26px; height: 26px; border-radius: 50%; background: #0B2545; color: #fff; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center;">2</div>
+            <h2 style="margin: 0; font-size: 18px; font-weight: 600;">Upload audio</h2>
+          </div>
+
+          <div style="border: 2px dashed #9DB7F5; background: #F5F8FF; border-radius: 14px; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px;">
+            <div style="width: 52px; height: 52px; border-radius: 50%; background: #FFFFFF; border: 1px solid #C9D8F8; display: flex; align-items: center; justify-content: center;">
+              <svg width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="#1D5BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"></path><path d="M7 9l5-5 5 5"></path><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"></path></svg>
+            </div>
+            <div style="font-size: 16px; font-weight: 600;">Drag and drop your recording here</div>
+            <button type="button" style="height: 40px; padding: 0 18px; border-radius: 10px; border: 1px solid #1D5BFF; background: #FFFFFF; color: #0B3FCC; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;">Browse files</button>
+            <div style="font-size: 13px; color: #52607A;">MP3, WAV, M4A, MP4, OGG · up to 200 MB per file</div>
+          </div>
+
+          <!-- Uploaded file -->
+          <div style="margin-top: 16px; border: 1px solid #DCE3EE; border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 12px;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: #EAF1FF; display: flex; align-items: center; justify-content: center; flex: none;">
+              <svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#1D5BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"></path><circle cx="6.5" cy="18" r="2.5"></circle><circle cx="16.5" cy="16" r="2.5"></circle></svg>
+            </div>
+            <div style="min-width: 0; flex: 1;">
+              <div style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Edited 5-WhatsApp Audio 2025-09-16.mp3</div>
+              <div style="font-size: 12.5px; color: #52607A; margin-top: 2px;">3.7 MB · 2:12</div>
+            </div>
+            <div style="font-size: 12.5px; font-weight: 600; color: #0B5C41; background: #E3F5EE; padding: 4px 10px; border-radius: 999px; flex: none;">Uploaded</div>
+            <button type="button" aria-label="Remove file" style="width: 36px; height: 36px; border-radius: 8px; border: 1px solid #DCE3EE; background: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none;">
+              <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="#52607A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+            </button>
+          </div>
+
+          <!-- Audio preview -->
+          <div style="margin-top: 12px; background: #0B2545; border-radius: 12px; padding: 10px 14px; display: flex; align-items: center; gap: 12px;">
+            <button type="button" aria-label="Play recording" style="width: 36px; height: 36px; border-radius: 50%; border: none; background: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none;">
+              <svg width="14" height="14" sc-camel-view-box="0 0 24 24" fill="#0B2545" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg>
+            </button>
+            <div style="font-size: 13px; color: #FFFFFF; font-variant-numeric: tabular-nums; flex: none;">0:00 / 2:12</div>
+            <div style="flex: 1; height: 5px; border-radius: 3px; background: #35507A; min-width: 40px;"><div style="width: 4%; height: 100%; border-radius: 3px; background: #F5821F;"></div></div>
+          </div>
+
+          <div style="margin-top: 20px; display: flex; flex-wrap: wrap; gap: 10px;">
+            <button type="button" style="flex: 1 1 220px; height: 48px; border-radius: 12px; border: none; background: #F5821F; color: #0B2545; font-size: 16px; font-weight: 700; font-family: inherit; cursor: pointer;">Analyze audio</button>
+            <button type="button" style="height: 48px; padding: 0 20px; border-radius: 12px; border: 1px solid #CBD5E4; background: #FFFFFF; color: #3A4963; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer;">Clear</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right column: results -->
+      <section style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #DCE3EE; border-radius: 16px; padding: 24px; box-shadow: 0 1px 2px rgba(11,37,69,0.05);">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+            <h2 style="margin: 0; font-size: 20px; font-weight: 700;">Analysis results</h2>
+            <span style="font-size: 12.5px; font-weight: 600; color: #0B5C41; background: #E3F5EE; padding: 4px 10px; border-radius: 999px;">Completed</span>
+            <span style="font-size: 12.5px; color: #52607A; background: #F3F6FB; border: 1px solid #DCE3EE; padding: 3px 10px; border-radius: 999px;">Sample data</span>
+          </div>
+          <button type="button" style="height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid #CBD5E4; background: #FFFFFF; color: #0B2545; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;">Export report</button>
+        </div>
+
+        <!-- Coverage -->
+        <div style="background: #F5F8FF; border: 1px solid #D5E2FB; border-radius: 14px; padding: 20px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center;">
+          <div style="flex: 1 1 280px; min-width: 0;">
+            <div style="font-size: 13px; font-weight: 600; color: #3A4963; text-transform: uppercase; letter-spacing: 0.6px;">Checklist coverage</div>
+            <div style="display: flex; align-items: baseline; gap: 10px; margin-top: 6px;">
+              <div style="font-size: 44px; font-weight: 700; letter-spacing: -1px; color: #0B2545; line-height: 1;">75%</div>
+              <div style="font-size: 15px; color: #3A4963;">6 of 8 criteria met</div>
+            </div>
+            <div style="margin-top: 14px; height: 10px; border-radius: 5px; background: #DCE6F8;"><div style="width: 75%; height: 100%; border-radius: 5px; background: #1D5BFF;"></div></div>
+            <div style="margin-top: 10px; font-size: 13px; color: #52607A;">1 partial · 1 missed</div>
+          </div>
+          <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 8px; font-size: 14px;">
+            <div style="display: flex; justify-content: space-between; gap: 12px;"><span style="color: #52607A;">Configuration</span><span style="font-weight: 600; text-align: right;">FMCG Store Visit</span></div>
+            <div style="display: flex; justify-content: space-between; gap: 12px;"><span style="color: #52607A;">Salesperson</span><span style="font-weight: 600;">Aadhavan</span></div>
+            <div style="display: flex; justify-content: space-between; gap: 12px;"><span style="color: #52607A;">Duration</span><span style="font-weight: 600;">2:12</span></div>
+            <div style="display: flex; justify-content: space-between; gap: 12px;"><span style="color: #52607A;">Language</span><span style="font-weight: 600;">Tamil + English</span></div>
+          </div>
+        </div>
+
+        <!-- Result tabs -->
+        <div style="margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px;">
+          <button type="button" aria-pressed="true" style="height: 38px; padding: 0 16px; border-radius: 999px; border: none; background: #0B2545; color: #FFFFFF; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;">Checklist</button>
+          <button type="button" aria-pressed="false" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #CBD5E4; background: #FFFFFF; color: #3A4963; font-size: 14px; font-weight: 500; font-family: inherit; cursor: pointer;">Sales matrix</button>
+          <button type="button" aria-pressed="false" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #CBD5E4; background: #FFFFFF; color: #3A4963; font-size: 14px; font-weight: 500; font-family: inherit; cursor: pointer;">Buying patterns</button>
+          <button type="button" aria-pressed="false" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #CBD5E4; background: #FFFFFF; color: #3A4963; font-size: 14px; font-weight: 500; font-family: inherit; cursor: pointer;">Competitors</button>
+          <button type="button" aria-pressed="false" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #CBD5E4; background: #FFFFFF; color: #3A4963; font-size: 14px; font-weight: 500; font-family: inherit; cursor: pointer;">Transcript</button>
+        </div>
+
+        <!-- Checklist rows -->
+        <div style="margin-top: 16px; border: 1px solid #DCE3EE; border-radius: 14px; overflow: hidden;">
+          <sc-for list="{{ rows }}" as="row" hint-placeholder-count="8">
+            <div style="display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px; border-top: 1px solid #E6ECF5; background: #FFFFFF;">
+              <div style="width: 26px; height: 26px; border-radius: 50%; background: {{ row.dot }}; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; margin-top: 1px;" aria-hidden="true">{{ row.glyph }}</div>
+              <div style="flex: 1; min-width: 0;">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+                  <div style="font-size: 15px; font-weight: 600;">{{ row.name }}</div>
+                  <span style="font-size: 12px; font-weight: 600; color: {{ row.chipFg }}; background: {{ row.chipBg }}; padding: 2px 9px; border-radius: 999px;">{{ row.label }}</span>
+                </div>
+                <div style="font-size: 14px; color: #3A4963; margin-top: 4px; line-height: 1.45;">{{ row.evidence }}</div>
+              </div>
+              <div style="font-size: 12.5px; color: #52607A; font-variant-numeric: tabular-nums; flex: none; background: #F3F6FB; border-radius: 6px; padding: 3px 8px;">{{ row.time }}</div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="margin-top: 8px; font-size: 12.5px; color: #52607A;">Evidence is shown in English. The audio is Tamil + English.</div>
+
+        <!-- Follow-up -->
+        <div style="margin-top: 20px; background: #FFF4E8; border: 1px solid #F8D3AA; border-radius: 14px; padding: 16px 18px;">
+          <div style="font-size: 12.5px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: #8A4B08;">Follow-up</div>
+          <div style="font-size: 15px; margin-top: 6px; line-height: 1.5;">Quote the price on the next visit and ask when Kadalai Maavu stock will run low, so the revisit date is set.</div>
+        </div>
+
+        <!-- Accepted / rejected -->
+        <div style="margin-top: 20px; display: flex; flex-wrap: wrap; gap: 16px;">
+          <div style="flex: 1 1 260px; min-width: 0; border: 1px solid #DCE3EE; border-radius: 14px; padding: 16px 18px;">
+            <div style="font-size: 14px; font-weight: 700; color: #0B5C41; margin-bottom: 10px;">Accepted</div>
+            <sc-for list="{{ accepted }}" as="a" hint-placeholder-count="4">
+              <div style="font-size: 14px; padding: 6px 0; border-top: 1px solid #EEF2F8; line-height: 1.4;">{{ a.text }}</div>
+            </sc-for>
+          </div>
+          <div style="flex: 1 1 260px; min-width: 0; border: 1px solid #DCE3EE; border-radius: 14px; padding: 16px 18px;">
+            <div style="font-size: 14px; font-weight: 700; color: #8E1B12; margin-bottom: 10px;">Rejected</div>
+            <sc-for list="{{ rejected }}" as="r" hint-placeholder-count="3">
+              <div style="font-size: 14px; padding: 6px 0; border-top: 1px solid #EEF2F8; line-height: 1.4;">{{ r.text }}</div>
+            </sc-for>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:1340}}">
+class Component extends DCLogic {
+  renderVals() {
+    const S = {
+      met: { glyph: '✓', dot: '#12805C', chipBg: '#E3F5EE', chipFg: '#0B5C41', label: 'Met' },
+      partial: { glyph: '!', dot: '#9A6200', chipBg: '#FFF3D6', chipFg: '#7A4B00', label: 'Partial' },
+      miss: { glyph: '×', dot: '#B42318', chipBg: '#FDECEA', chipFg: '#8E1B12', label: 'Missed' }
+    };
+    const rows = [
+      { s: 'met', name: 'Greeting and rapport', evidence: 'Rep greeted the store owner and asked how the week’s business was going.', time: '00:04' },
+      { s: 'met', name: 'Product pitch', evidence: 'Rava, Maida, Atta and Upma Semiya were pitched by name with pack sizes.', time: '00:21' },
+      { s: 'met', name: 'Scheme communication', evidence: 'Upma Semiya: buy 15 pieces, get 1 piece free.', time: '01:02' },
+      { s: 'miss', name: 'Price / MRP stated', evidence: 'No price was quoted for any product. Only schemes were explained.', time: '—' },
+      { s: 'partial', name: 'Stock check', evidence: 'Existing stock was noted, but the rep did not ask when it would run low.', time: '01:20' },
+      { s: 'met', name: 'Objection handling', evidence: 'Owner said stock was full. Rep accepted it and moved to the next product without pushing.', time: '01:35' },
+      { s: 'met', name: 'Closing attempt', evidence: 'Rep asked the owner to take one Gulab Jamun Mix box as a trial.', time: '01:58' },
+      { s: 'met', name: 'Order confirmation', evidence: 'Quantities were repeated back and the owner agreed.', time: '02:06' }
+    ].map((r) => Object.assign({}, S[r.s], { name: r.name, evidence: r.evidence, time: r.time }));
+    return {
+      rows,
+      accepted: [
+        { text: 'Rava: 1 bag of 1 kg, 1 bag of 500 g' },
+        { text: 'Maida: 1 bag of 1 kg, 1 bag of 500 g' },
+        { text: 'Ragi Maavu: 5 kg' },
+        { text: 'Rusk: 12 pieces' }
+      ],
+      rejected: [
+        { text: 'Atta: did not need' },
+        { text: 'Kadalai Maavu: stock available' },
+        { text: 'Kolo Chips: did not need' }
+      ]
+    };
+  }
+}
+</script>
+
+
+</body></html>

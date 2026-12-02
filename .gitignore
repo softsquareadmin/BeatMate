@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# BeatMate local tooling and verification artifacts
+.tools/
+.artifacts/
+.venv-gateway/
+.env.*
+!.env.example
+

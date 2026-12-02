@@ -1,0 +1,62 @@
+from typing import Literal
+
+from pydantic import Field, model_validator
+
+from backend.app.schemas.configuration import StrictModel
+
+
+class Speaker(StrictModel):
+    speaker_id: str = Field(min_length=1)
+    identified_role: str = Field(min_length=1)
+    role_identification_basis: str
+    attribution_status: Literal["identified", "uncertain", "unknown"]
+
+
+class Segment(StrictModel):
+    segment_id: str = Field(min_length=1)
+    speaker_id: str = Field(min_length=1)
+    start_seconds: float = Field(ge=0)
+    end_seconds: float = Field(gt=0)
+    original_text: str
+    translated_text: str
+    detected_language: str
+    uncertainty_notes: str
+
+    @model_validator(mode="after")
+    def times(self):
+        if self.end_seconds <= self.start_seconds:
+            raise ValueError("Segment end must follow its start")
+        return self
+
+
+class AudioObservation(StrictModel):
+    description: str
+    segment_ids: list[str]
+    kind: Literal["overlap", "interruption", "pause", "clarity", "unclear_speech", "factual_evidence"]
+
+
+class EvidencePackage(StrictModel):
+    detected_languages: list[str]
+    audio_quality_observations: list[str]
+    speakers: list[Speaker] = Field(min_length=1)
+    segments: list[Segment] = Field(min_length=1)
+    observations: list[AudioObservation]
+    complete: bool
+    coverage_end_seconds: float = Field(ge=0)
+    limitations: list[str]
+
+    @model_validator(mode="after")
+    def references(self):
+        speakers = {s.speaker_id for s in self.speakers}
+        segments = {s.segment_id for s in self.segments}
+        if len(speakers) != len(self.speakers) or len(segments) != len(self.segments):
+            raise ValueError("Speaker and segment IDs must be unique")
+        if any(s.speaker_id not in speakers for s in self.segments):
+            raise ValueError("Transcript references an unknown speaker")
+        if any(set(o.segment_ids) - segments for o in self.observations):
+            raise ValueError("Audio observation references unknown evidence")
+        if not self.complete:
+            raise ValueError(
+                "Incomplete transcription: use a shorter recording or a deployment with a larger output limit"
+            )
+        return self
