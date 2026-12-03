@@ -5,9 +5,7 @@ secondaryBackgroundColor = "#FFFFFF"
 textColor = "#0F1B2D"
 font = "sans serif"
 [server]
-address = "127.0.0.1"
 maxUploadSize = 200
 enableXsrfProtection = true
 [browser]
 gatherUsageStats = false
-
