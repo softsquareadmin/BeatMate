@@ -2,8 +2,17 @@
 
 from contextlib import contextmanager
 from html import escape
+from textwrap import shorten
 
 import streamlit as st
+
+
+def bullet(value):
+    point = shorten(" ".join(str(value or "").split()), width=180, placeholder="…")
+    st.markdown(
+        f'<ul class="bm-report-bullets"><li>{text(point)}</li></ul>',
+        unsafe_allow_html=True,
+    )
 
 
 def text(value):
@@ -14,9 +23,9 @@ def pill(value):
     key = str(value or "unknown").lower().replace(" ", "_")
     tone = (
         "green"
-        if key in {"accepted", "matched", "resolved", "successful", "assessed", "eligible"}
+        if key in {"accepted", "matched", "resolved", "successful", "assessed", "eligible", "explained"}
         else "red"
-        if key in {"rejected", "not_accepted", "mismatch", "unresolved"}
+        if key in {"rejected", "not_accepted", "mismatch", "unresolved", "not_explained"}
         else "amber"
         if key in {"deferred", "partially_resolved"}
         else "blue"

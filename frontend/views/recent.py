@@ -1,11 +1,53 @@
-from uuid import uuid4
-
 import streamlit as st
 
 from frontend.components.design import hint, section, success, title
+from frontend.components.report_design import text
 from frontend.services import api
 from frontend.views.report import render_report
 from frontend.views.upload import STAGES
+
+
+@st.dialog("AI usage", width="large")
+def usage_dialog(session):
+    st.caption(session["name"])
+    try:
+        usage = api.get(f"/sessions/{session['id']}/usage")
+        if usage:
+            fields = ["run_id", "stage", "model_alias", "provider_model", "input_tokens", "output_tokens",
+                      "cost", "duration_seconds", "retry_count", "status"]
+            st.dataframe(
+                [{field: row.get(field) for field in fields} for row in usage],
+                use_container_width=True, hide_index=True,
+            )
+            st.caption("Unavailable token or cost values are left blank.")
+        else:
+            st.caption("No AI requests recorded yet.")
+    except api.APIError as error:
+        st.error(str(error))
+    if st.button("Close", key="close_usage:" + session["id"]):
+        st.rerun()
+
+
+def session_table(rows):
+    selected = None
+    widths = [1, 1, 1.7, 1, 0.7, 0.9, 0.65, 0.85]
+    with st.container(key="recent_sessions_table"):
+        columns = st.columns(widths)
+        for column, label in zip(columns, ["Salesperson", "Store", "Configuration", "Recording date",
+                                          "Duration (s)", "Status", "Score (%)", "AI usage"], strict=True):
+            column.markdown(f'<div class="bm-session-header">{text(label)}</div>', unsafe_allow_html=True)
+        for row in rows:
+            with st.container(key="recent_session_row_" + row["id"]):
+                columns = st.columns(widths, vertical_alignment="center")
+                score = (row.get("latest_successful_run") or row.get("latest_run") or {}).get("overall_score")
+                cells = [row["salesperson"], row["store"], row["configuration_name"], row["recording_date"][:10],
+                         round(row["duration_seconds"], 1) if row["duration_seconds"] is not None else None,
+                         STAGES.get(row["status"], row["status"]), f"{score:g}" if score is not None else None]
+                for column, value in zip(columns[:-1], cells, strict=True):
+                    column.markdown(f'<div class="bm-session-cell">{text(value)}</div>', unsafe_allow_html=True)
+                if columns[-1].button("AI usage", key="recent_usage:" + row["id"], use_container_width=True):
+                    selected = row
+    return selected
 
 
 @st.dialog("Delete session")
@@ -23,6 +65,7 @@ def delete_dialog(session):
 
 def render():
     title("Recent sessions", "Review recordings and historical analysis runs.")
+    usage_session = None
     with st.container(border=True, key="card_session_search"):
         c1, c2, c3 = st.columns([2, 1, 1])
         query = c1.text_input("Search sessions", placeholder="Session, salesperson or store")
@@ -45,25 +88,7 @@ def render():
                     del st.session_state[key]
             st.rerun()
         if rows:
-            st.dataframe(
-                [
-                    {
-                        "Session": r["name"],
-                        "Salesperson": r["salesperson"],
-                        "Store": r["store"],
-                        "Configuration": r["configuration_name"],
-                        "Recording date": r["recording_date"][:10],
-                        "Duration (s)": round(r["duration_seconds"], 1) if r["duration_seconds"] is not None else None,
-                        "Status": STAGES.get(r["status"], r["status"]),
-                        "Visit outcome": (r.get("latest_successful_run") or {}).get("visit_outcome"),
-                        "Score (%)": (r.get("latest_successful_run") or r.get("latest_run") or {}).get("overall_score"),
-                        "Test": r["is_test"],
-                    }
-                    for r in rows
-                ],
-                use_container_width=True,
-                hide_index=True,
-            )
+            usage_session = session_table(rows)
             ids = [r["id"] for r in rows]
             index = (
                 ids.index(st.session_state.selected_session)
@@ -95,6 +120,8 @@ def render():
             delete_dialog(session)
         runs = api.get(f"/sessions/{selected_id}/runs")
         if not runs:
+            if usage_session:
+                usage_dialog(usage_session)
             return
         run_id = st.selectbox(
             "Analysis run history",
@@ -118,48 +145,5 @@ def render():
                 success("Processing queued. Stored conversation analysis will be reused when available.")
             elif run["status"] != "failed":
                 hint("Processing continues in the worker. Refresh sessions to see progress.")
-        with st.expander("Reanalyze recording"):
-            configs = api.get("/configurations", params={"published_only": True})
-            if configs:
-                config_id = st.selectbox(
-                    "Analysis configuration for new run",
-                    [c["id"] for c in configs],
-                    format_func=lambda cid: next(c["name"] for c in configs if c["id"] == cid),
-                )
-                key = "reanalyze_key:" + selected_id
-                st.session_state.setdefault(key, str(uuid4()))
-                if st.button("Create new analysis run", type="primary"):
-                    api.post(
-                        f"/sessions/{selected_id}/reanalyze",
-                        json={"configuration_id": config_id, "request_key": st.session_state[key]},
-                    )
-                    st.session_state[key] = str(uuid4())
-                    success("New analysis run queued; previous reports are preserved.")
-        with st.expander("AI usage & processing details"):
-            usage = api.get(f"/sessions/{selected_id}/usage")
-            if usage:
-                st.dataframe(
-                    [
-                        {
-                            k: r[k]
-                            for k in [
-                                "run_id",
-                                "stage",
-                                "model_alias",
-                                "provider_model",
-                                "input_tokens",
-                                "output_tokens",
-                                "cost",
-                                "duration_seconds",
-                                "retry_count",
-                                "status",
-                            ]
-                        }
-                        for r in usage
-                    ],
-                    use_container_width=True,
-                    hide_index=True,
-                )
-                st.caption("Unavailable token or cost values are left blank.")
-            else:
-                st.caption("No AI requests recorded yet.")
+    if usage_session:
+        usage_dialog(usage_session)

@@ -3,6 +3,7 @@
 import io
 from html import escape
 from pathlib import Path
+from textwrap import shorten
 
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -11,7 +12,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
-from backend.app.services.business_report import label, scheme_acceptance
+from backend.app.services.business_report import label
 
 
 def business_pdf(report):
@@ -128,20 +129,12 @@ def business_pdf(report):
         if tab["id"] == "overview":
             overview = p["overview"]
             write(overview["summary"])
-            for title, group in (("Key wins", "key_wins"), ("Areas of concern", "concerns")):
-                write(title, "Heading3")
-                for item in overview[group]:
-                    write(item)
             if metrics["products_discussed"] is not None:
                 table(
                     ["Product outcome", "Count"],
                     [[label(key), count] for key, count in overview["distribution"].items()],
                     [350, 145],
                 )
-            write("Top follow-up priorities", "Heading3")
-            records(overview["follow_up_priorities"])
-            write("Coaching focus", "Heading3")
-            records(overview["coaching_focus"], ("name", "justification"))
         elif tab["id"] == "products":
             data = p["products_and_orders"]
             table(
@@ -163,17 +156,18 @@ def business_pdf(report):
                 write(title, "Heading3")
                 records(data[group], ("product_label", "type_label", "status_label", "description"))
         elif tab["id"] == "schemes":
-            write("Schemes discussed", "Heading3")
+            write("Scheme communication", "Heading3")
             table(
-                ["Explained scheme", "Accepted?"],
+                ["Configured scheme", "Sales rep explanation", "Explained?"],
                 [
                     [
-                        "\n".join((row["scheme_name"], row["product_label"], row["communicated_terms"])),
-                        scheme_acceptance(row),
+                        "\n".join((row["scheme_name"], row["product_label"], row["configured_terms"])),
+                        row["communicated_terms"],
+                        row["communication_status"],
                     ]
-                    for row in p["schemes"]["schemes_discussed"]
+                    for row in p["schemes"].get("communication_review", [])
                 ],
-                [380, 115],
+                [225, 180, 90],
             )
         elif tab["id"] == "retailer":
             for title, group in (
@@ -252,10 +246,16 @@ def business_pdf(report):
             )
             for title, group in (("Strengths", "strengths"), ("Coaching priorities", "improvements")):
                 write(title, "Heading3")
-                records(
-                    p["performance"][group],
-                    ("title", "description", "recommended_approach", "suggested_response"),
-                )
+                for row in p["performance"][group]:
+                    point = row["title"] if group == "strengths" else row.get("recommended_approach") or row["title"]
+                    write("• " + shorten(" ".join(str(point).split()), width=180, placeholder="…"))
+                if not p["performance"][group]:
+                    write("No specific points identified.")
+            write("Suggested sales response", "Heading3")
+            for response in p["performance"]["suggested_responses"]:
+                write("• " + shorten(" ".join(str(response).split()), width=180, placeholder="…"))
+            if not p["performance"]["suggested_responses"]:
+                write("No specific response suggested.")
             write("Suggested sales responses are AI recommendations, not transcript quotations.")
 
     def footer(canvas, doc):

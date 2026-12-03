@@ -1,11 +1,21 @@
 import json
 import math
 from datetime import datetime
+from pathlib import Path
 
 import streamlit as st
 
-from backend.app.services.business_report import scheme_acceptance
-from frontend.components.report_design import card, empty, expandable_list, insight, note, pill, table, text
+from frontend.components.report_design import (
+    bullet,
+    card,
+    empty,
+    expandable_list,
+    insight,
+    note,
+    pill,
+    table,
+    text,
+)
 from frontend.services import api
 from frontend.views.legacy_report import render_legacy_report
 
@@ -31,21 +41,6 @@ def _duration(value):
     return f"{minutes}m {seconds:02d}s"
 
 
-def _actions(items, key):
-    def render(item):
-        metadata = " · ".join(
-            v
-            for v in (
-                "Owner: " + item["owner"] if item.get("owner") else None,
-                "Due: " + item["due_date"] if item.get("due_date") else None,
-            )
-            if v
-        )
-        insight(item["title"], item["description"], metadata or None)
-
-    expandable_list(items, key, render, "No commitments or follow-ups identified.")
-
-
 def _opportunities(items, key, message):
     expandable_list(
         items,
@@ -61,19 +56,6 @@ def _overview(p, key):
     left, right = st.columns([1.5, 1])
     with left, card("Executive summary", key + "summary"):
         st.write(p["overview"]["summary"])
-        wins, concerns = st.columns(2)
-        with wins:
-            st.markdown("**Key wins**")
-            for value in p["overview"]["key_wins"]:
-                insight(value, "")
-            if not p["overview"]["key_wins"]:
-                empty("No key wins identified.")
-        with concerns:
-            st.markdown("**Areas of concern**")
-            for value in p["overview"]["concerns"]:
-                insight(value, "")
-            if not p["overview"]["concerns"]:
-                empty("No concerns identified.")
     with right, card("Visit at a glance", key + "glance", "Product outcomes"):
         distribution = p["overview"]["distribution"] or {}
         total = sum(distribution.values())
@@ -102,26 +84,58 @@ def _overview(p, key):
         else:
             empty("No product outcomes available.")
         note("Outcomes describe the conversation. Verbal commitments do not establish order fulfilment.")
-    left, right = st.columns(2)
-    with left, card("Top follow-up priorities", key + "priorities"):
-        _actions(p["overview"]["follow_up_priorities"], key + "priorities")
-    with right, card("Coaching focus", key + "focus", "Lowest assessed criteria"):
-        for item in p["overview"]["coaching_focus"]:
-            insight(item["name"], item["justification"], f"{item['score']:g}/10")
-        if not p["overview"]["coaching_focus"]:
-            empty("No criteria could be assessed.")
 
 
-def _products(p, key):
+def _order_confirmation_contents(rows, key):
+    table(
+        ["Product / Pack", "Quantity ordered"],
+        [
+            [
+                f"<strong>{text(row['product_label'])}</strong><small>{text(row.get('brand'))}</small>",
+                text(row.get("order_details")) if row.get("order_details") else "Not specified",
+            ]
+            for row in rows
+        ],
+    )
+    confirm, cancel = st.columns(2)
+    if confirm.button("Confirm", type="primary", key=key + "confirm_order", use_container_width=True):
+        st.session_state.pop(key + "order_preview", None)
+        st.rerun()
+    if cancel.button("Cancel", key=key + "cancel_order", use_container_width=True):
+        st.session_state.pop(key + "order_preview", None)
+        st.rerun()
+
+
+@st.dialog("Confirm order", width="large")
+def _order_confirmation(order):
+    rows, key = order
+    _order_confirmation_contents(rows, key)
+
+
+def _products(p, key, nested=False):
+    controls_css = Path(__file__).resolve().parents[1] / "styles" / "order_controls.css"
+    st.markdown("<style>" + controls_css.read_text(encoding="utf-8") + "</style>", unsafe_allow_html=True)
     data = p["products_and_orders"]
+    accepted = [row for row in data["product_matrix"] if row["outcome"] == "accepted"]
+    open_order = False
 
     def outcome_filter():
-        return st.selectbox(
-            "Filter by outcome",
-            ["All", "Accepted", "Rejected", "Deferred", "Discussed only", "Unknown"],
-            key=key + "outcome_filter",
-            label_visibility="collapsed",
-        )
+        nonlocal open_order
+        with st.container(key="report_order_controls_" + key):
+            order, outcome = st.columns([1, 1.1], vertical_alignment="center")
+            open_order = order.button(
+                "Confirm order",
+                key=key + "open_order",
+                disabled=not accepted,
+                use_container_width=True,
+            )
+            with outcome:
+                return st.selectbox(
+                    "Filter by outcome",
+                    ["All", "Accepted", "Rejected", "Deferred", "Discussed only", "Unknown"],
+                    key=key + "outcome_filter",
+                    label_visibility="collapsed",
+                )
 
     with card(
         "Product & order matrix",
@@ -151,26 +165,35 @@ def _products(p, key):
             empty("No matching product records available.")
     with card("Upselling & cross-selling", key + "opportunities"):
         _opportunities(data["sales_opportunities"], key + "opportunities", "No sales attempts identified.")
+    if nested:
+        if open_order:
+            st.session_state[key + "order_preview"] = True
+        if st.session_state.get(key + "order_preview"):
+            with st.expander("Confirm order", expanded=True):
+                _order_confirmation_contents(accepted, key)
+    elif open_order:
+        return _order_confirmation, (accepted, key)
 
 
 def _schemes(p, key):
-    rows = p["schemes"]["schemes_discussed"]
-    with card("Schemes discussed", key + "schemes"):
+    rows = p["schemes"].get("communication_review", [])
+    with card("Scheme communication", key + "schemes"):
         if rows:
             table(
-                ["Explained scheme", "Accepted?"],
+                ["Configured scheme", "Sales rep explanation", "Explained?"],
                 [
                     [
                         f"<strong>{text(row['scheme_name'])}</strong>"
                         f"<small>{text(row['product_label'])}</small>"
-                        f"<p>{text(row['communicated_terms'])}</p>",
-                        pill(scheme_acceptance(row)),
+                        f"<p>{text(row['configured_terms'])}</p>",
+                        text(row['communicated_terms']),
+                        pill(row["communication_status"]),
                     ]
                     for row in rows
                 ],
             )
         else:
-            empty("No communicated schemes identified.")
+            empty("No configured schemes available for this report. Add schemes in Business Knowledge and reanalyse.")
 
 
 def _retailer(p, key):
@@ -321,9 +344,6 @@ def _competitors(p, key, nested):
             )
         else:
             empty("No comparable prices available.")
-        note(
-            "Difference = own price minus reported competitor price. Matching products, packs, currency, pricing units and price types only; ambiguous container sizes are excluded."
-        )
     with card(
         "Competitive objections", key + "objections", "Select a row to view response and resolution details"
     ):
@@ -377,7 +397,7 @@ def _performance(p, key):
         expandable_list(
             data["strengths"],
             key + "strengths",
-            lambda row: insight(row["title"], row["description"]),
+            lambda row: bullet(row["title"]),
             "No specific strengths identified.",
         )
     left, right = st.columns([1.5, 1])
@@ -399,16 +419,16 @@ def _performance(p, key):
             expandable_list(
                 data["improvements"],
                 key + "improvements",
-                lambda row: insight(row["title"], row["description"], row["recommended_approach"]),
+                lambda row: bullet(row["recommended_approach"] or row["title"]),
                 "No coaching priorities identified.",
             )
         with card("Suggested sales response", key + "responses"):
             for response in data["suggested_responses"]:
-                st.write(response)
+                bullet(response)
             if not data["suggested_responses"]:
                 empty("No specific response suggested.")
             else:
-                note("AI-generated coaching suggestions, not transcript quotations.")
+                st.caption("AI-generated suggestions.")
 
 
 def _conversation(session_id, key):
@@ -434,6 +454,12 @@ def _conversation(session_id, key):
             f'<div class="bm-report-speech"><div><strong>{text(speaker["identified_role"])}</strong><small>~{_duration(segment["start_seconds"])}</small></div><p>{text(segment["original_text"] if language == "Original" else segment["translated_text"])}</p></div>',
             unsafe_allow_html=True,
         )
+
+
+@st.dialog("Recording & transcript", width="large")
+def _conversation_modal(context):
+    session_id, key = context
+    _conversation(session_id, key)
 
 
 @st.fragment
@@ -462,10 +488,9 @@ def render_report(session_id, run_id, compact=False, report_only=False):
             f'<div class="bm-report-heading"><h2>Store Visit Intelligence</h2><p>{text(metadata["store"])}</p></div>',
             unsafe_allow_html=True,
         )
-        if conversation.button("View conversation", key=key + "view_conversation", use_container_width=True):
-            st.session_state[key + "conversation_visible"] = not st.session_state.get(
-                key + "conversation_visible", False
-            )
+        open_conversation = conversation.button(
+            "View conversation", key=key + "view_conversation", use_container_width=True
+        )
         if not report_only:
             export_json.download_button(
                 "Export JSON",
@@ -553,17 +578,22 @@ def render_report(session_id, run_id, compact=False, report_only=False):
         pending = None
         if selected == "competition":
             pending = _competitors(p, key, report_only)
+        elif selected == "products":
+            pending = _products(p, key, report_only)
         else:
             {
                 "overview": _overview,
-                "products": _products,
                 "schemes": _schemes,
                 "retailer": _retailer,
                 "performance": _performance,
             }[selected](p, key)
-        if st.session_state.get(key + "conversation_visible"):
+        if open_conversation and report_only:
+            st.session_state[key + "conversation_visible"] = True
+        if report_only and st.session_state.get(key + "conversation_visible"):
             with st.expander("Recording & transcript", expanded=True):
                 _conversation(session_id, key)
+        elif open_conversation:
+            pending = _conversation_modal, (session_id, key)
         # Render dialogs after parent widgets: opening a dialog changes Streamlit's
         # active fragment context, so subsequent parent widgets must already exist.
         if pending:

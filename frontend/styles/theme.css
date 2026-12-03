@@ -49,6 +49,19 @@
 .bm-report-pill.green{color:#237A56;background:#e8f5ee}.bm-report-pill.red{color:#B84242;background:#fff0ee}.bm-report-pill.amber{color:#9A630C;background:#fff3df}.bm-report-pill.blue{color:#0B3FCC;background:#EAF1FF}
 .bm-report-note{padding:10px 12px;border:1px solid var(--line);background:#F8FAFD;color:var(--muted);border-radius:9px;font-size:12px;line-height:1.5}
 .bm-report-empty{font-size:13px!important;color:var(--muted);padding:5px 0;margin:0!important}
+.st-key-recent_sessions_table{gap:0!important;overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.st-key-recent_sessions_table [data-testid="stHorizontalBlock"]{min-width:960px;flex-wrap:nowrap!important;gap:0!important}
+.st-key-recent_sessions_table [data-testid="stColumn"]{min-width:0!important}
+.st-key-recent_sessions_table [data-testid="stMarkdown"]{margin-bottom:0!important}
+.st-key-recent_sessions_table [data-testid="stMarkdownContainer"]{margin:0!important}
+[class*="st-key-recent_session_row_"]{border-top:1px solid var(--line);min-width:960px}
+.bm-session-header{padding:10px 9px;background:#F5F7FB;font-size:12px;color:var(--muted);font-weight:600}
+.bm-session-cell{padding:8px 9px;font-size:12px;color:var(--ink);overflow-wrap:anywhere}
+.st-key-recent_sessions_table [data-testid="stButton"]{padding:0 6px}
+.st-key-recent_sessions_table button{min-height:30px!important;padding:4px 8px!important;margin:4px 0;white-space:nowrap}
+.st-key-recent_sessions_table button p{font-size:12px!important;white-space:nowrap}
+.bm-report-bullets{margin:0!important;padding-left:18px!important;color:var(--muted)}
+.bm-report-bullets li{font-size:13px!important;line-height:1.5!important;padding:0 0 4px}
 .bm-report-insight{border-bottom:1px solid #E8EDF5;padding:0 0 12px;line-height:1.5}
 .bm-report-insight strong{font-size:13px}.bm-report-insight p{font-size:13px!important;color:var(--muted);margin:4px 0 0!important;line-height:1.55!important}.bm-report-insight small{display:block;color:var(--muted);margin-top:5px;font-size:12px}
 .bm-report-distribution{height:13px;display:flex;border-radius:5px;overflow:hidden;margin:4px 0 0}.bm-report-distribution span{height:100%}

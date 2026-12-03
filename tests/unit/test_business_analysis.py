@@ -16,6 +16,28 @@ from backend.app.services.reports import export_json, export_pdf
 from frontend.services import api
 
 
+def test_configured_scheme_communication_is_independent_of_acceptance(config, business_analysis):
+    scheme = business_analysis.schemes[0]
+    scheme.catalogue_scheme_id = "configured-1"
+    scheme.purchase_influence = "rejected"
+    knowledge = {"schemes": [
+        {"id": "configured-1", "name": "Configured gift", "product": "Rava", "terms": "Approved gift terms"},
+        {"id": "configured-2", "name": "Another gift", "product": "Rava", "terms": "Different terms"},
+    ]}
+    report = build_business_report(config, business_analysis, knowledge, analysis_policy())
+    rows = report["schemes"]["communication_review"]
+    assert len(rows) == 2
+    assert rows[0]["communication_status"] == "Explained"
+    assert rows[0]["configured_terms"] == "Approved gift terms"
+    assert rows[0]["communicated_terms"] == scheme.communicated_terms
+    assert rows[1]["communication_status"] == "Not explained"
+    assert rows[1]["communicated_terms"] is None
+    business_analysis.coverage.schemes = "not_assessable"
+    rows = build_business_report(config, business_analysis, knowledge, analysis_policy())["schemes"]["communication_review"]
+    assert rows[0]["communication_status"] == "Explained"
+    assert rows[1]["communication_status"] == "Not assessable"
+
+
 @pytest.fixture
 def structured_report(config, business_analysis):
     p = build_business_report(config, validate_business(business_analysis, config, {}), {}, analysis_policy())
@@ -239,10 +261,57 @@ def test_report_tabs_filters_and_show_more_use_cached_payload(structured_report,
     assert paths == ["/sessions/session/runs/run/report"]
     app.button(key="report:run:view_conversation").click().run()
     assert not app.exception
+    assert len(app.get("dialog")) == 1
+    assert not any(item.label == "Recording & transcript" for item in app.expander)
     assert paths[-1] == "/sessions/session/conversation"
     app.radio(key="report:run:transcript_language").set_value("English translation").run()
     assert paths.count("/sessions/session/conversation") == 1
     assert not any(path.endswith("/audio") for path in paths)
+
+
+def test_order_preview_uses_accepted_products_and_closes_without_saving(structured_report, monkeypatch):
+    paths = []
+    original = deepcopy(structured_report)
+
+    def get(path, **kwargs):
+        paths.append(path)
+        return deepcopy(structured_report)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Order preview must not save or submit data")
+
+    monkeypatch.setattr(api, "get", get)
+    monkeypatch.setattr(api, "post", forbidden)
+    app = AppTest.from_string(
+        "from frontend.views.report import render_report\nrender_report('session', 'run')"
+    ).run()
+    app.radio(key="report:run:tab").set_value("products").run()
+    app.selectbox(key="report:run:outcome_filter").set_value("Rejected").run()
+    for close in ("cancel_order", "confirm_order"):
+        app.button(key="report:run:open_order").click().run()
+        assert not app.exception
+        preview = next(m.value for m in app.markdown if "Quantity ordered" in m.value)
+        assert "Rava 500g" in preview and "Two boxes verbally agreed" in preview
+        assert "Maida" not in preview and "Wheat Flour" not in preview
+        app.button(key="report:run:" + close).click().run()
+        assert not app.exception
+        assert not any("Quantity ordered" in m.value for m in app.markdown)
+    assert paths == ["/sessions/session/runs/run/report"]
+    assert structured_report == original
+
+
+def test_order_preview_disabled_without_accepted_products(structured_report, monkeypatch):
+    matrix = structured_report["presentation"]["products_and_orders"]["product_matrix"]
+    structured_report["presentation"]["products_and_orders"]["product_matrix"] = [
+        row for row in matrix if row["outcome"] != "accepted"
+    ]
+    monkeypatch.setattr(api, "get", lambda *args, **kwargs: deepcopy(structured_report))
+    app = AppTest.from_string(
+        "from frontend.views.report import render_report\nrender_report('session', 'run')"
+    ).run()
+    app.radio(key="report:run:tab").set_value("products").run()
+    assert not app.exception
+    assert app.button(key="report:run:open_order").disabled
 
 
 def test_competitor_and_objection_details_do_not_fetch(structured_report, monkeypatch):

@@ -26,13 +26,25 @@ def label(value):
     return LABELS.get(value, (value or "unknown").replace("_", " ").capitalize())
 
 
-def scheme_acceptance(scheme):
-    influence = scheme.get("purchase_influence")
-    if influence in {"scheme_driven_conversion", "scheme_driven_upsell"}:
-        return "Accepted"
-    if influence == "rejected":
-        return "Not accepted"
-    return "Not established"
+def scheme_communication_review(schemes, knowledge, assessment):
+    review = []
+    for configured in knowledge.get("schemes", []):
+        matched = [s for s in schemes if s.get("catalogue_scheme_id") == configured["id"]]
+        status = (
+            "Explained" if matched
+            else "Not explained" if assessment in {"assessed", "discussed", "not_discussed"}
+            else "Not applicable" if assessment == "not_applicable"
+            else "Not assessable"
+        )
+        review.append({
+            "catalogue_scheme_id": configured["id"],
+            "scheme_name": configured.get("name", "Unnamed scheme"),
+            "product_label": configured.get("product") or "Not specified",
+            "configured_terms": configured.get("terms") or "Not specified",
+            "communicated_terms": "\n".join(s["communicated_terms"] for s in matched) or None,
+            "communication_status": status,
+        })
+    return review
 
 
 def product_label(product):
@@ -271,6 +283,7 @@ def build_business_report(config, result, knowledge, policy):
         "schemes": {
             "summary_metrics": metrics,
             "schemes_discussed": schemes,
+            "communication_review": scheme_communication_review(schemes, knowledge, data["coverage"]["schemes"]),
             "missed_schemes": [
                 {**s, "product_label": names(s["product_ids"])} for s in data["missed_schemes"]
             ],

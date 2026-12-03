@@ -6,6 +6,47 @@ from streamlit.testing.v1 import AppTest
 from frontend.services import api
 
 
+def test_recent_usage_buttons_open_their_session_without_eager_usage_fetch(monkeypatch):
+    rows = [
+        {"id": sid, "name": "Session " + sid, "salesperson": "Rep", "store": "Store",
+         "configuration_name": "Visit", "recording_date": "2026-12-03T12:00:00+05:30",
+         "duration_seconds": 133, "status": "completed", "is_test": False,
+         "latest_successful_run": {"overall_score": 52.5}}
+        for sid in ("first", "second")
+    ]
+    paths = []
+
+    def get(path, **kwargs):
+        paths.append(path)
+        if path == "/sessions":
+            return copy.deepcopy(rows)
+        if path.endswith("/runs"):
+            return []
+        if path.endswith("/usage"):
+            return [{"run_id": "second-run", "input_tokens": 123, "cost": None}]
+        return copy.deepcopy(rows[0])
+
+    monkeypatch.setattr(api, "get", get)
+    app = AppTest.from_string("from frontend.views.recent import render\nrender()").run()
+    assert not app.exception
+    assert not any(path.endswith("/usage") for path in paths)
+    assert len([button for button in app.button if button.label == "AI usage"]) == 2
+    assert not any(item.label in {"Reanalyze recording", "AI usage & processing details"} for item in app.expander)
+    headers = [item.value for item in app.markdown if "bm-session-header" in item.value]
+    assert len(headers) == 8
+    assert not any(f">{label}</div>" in value for label in ("Session", "Visit outcome", "Test") for value in headers)
+    app.button(key="recent_usage:second").click().run()
+    assert not app.exception
+    assert len(app.get("dialog")) == 1
+    assert paths[-1] == "/sessions/second/usage"
+    assert app.session_state["selected_session"] == "first"
+    assert app.dataframe[0].value.iloc[0]["run_id"] == "second-run"
+    app.button(key="close_usage:second").click().run()
+    assert not app.exception
+    assert not app.get("dialog")
+    assert paths.count("/sessions/second/usage") == 1
+
+
 @pytest.fixture
 def ui_api(monkeypatch, config):
     """TEST MODE API transport for UI interaction tests; no production fallback."""
