@@ -16,7 +16,7 @@ def pill(value):
         "green"
         if key in {"accepted", "matched", "resolved", "successful", "assessed", "eligible"}
         else "red"
-        if key in {"rejected", "mismatch", "unresolved"}
+        if key in {"rejected", "not_accepted", "mismatch", "unresolved"}
         else "amber"
         if key in {"deferred", "partially_resolved"}
         else "blue"
@@ -25,15 +25,24 @@ def pill(value):
 
 
 @contextmanager
-def card(title, key, subtitle=None):
+def card(title, key, subtitle=None, header_action=None):
     with st.container(border=True, key="card_report_" + key):
-        st.markdown(
+        heading = (
             f'<div class="bm-report-card-head"><h3>{text(title)}</h3>'
             + (f"<p>{text(subtitle)}</p>" if subtitle else "")
-            + "</div>",
-            unsafe_allow_html=True,
+            + "</div>"
         )
-        yield
+        selected = None
+        if header_action:
+            with st.container(key="report_card_header_" + key):
+                title_column, action_column = st.columns([4, 1], vertical_alignment="top")
+                with title_column:
+                    st.markdown(heading, unsafe_allow_html=True)
+                with action_column:
+                    selected = header_action()
+        else:
+            st.markdown(heading, unsafe_allow_html=True)
+        yield selected
 
 
 def table(headers, rows):

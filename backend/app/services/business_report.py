@@ -26,6 +26,15 @@ def label(value):
     return LABELS.get(value, (value or "unknown").replace("_", " ").capitalize())
 
 
+def scheme_acceptance(scheme):
+    influence = scheme.get("purchase_influence")
+    if influence in {"scheme_driven_conversion", "scheme_driven_upsell"}:
+        return "Accepted"
+    if influence == "rejected":
+        return "Not accepted"
+    return "Not established"
+
+
 def product_label(product):
     return (
         " ".join(str(v) for v in (product.get("product_name"), product.get("pack_size")) if v)
@@ -227,11 +236,10 @@ def build_business_report(config, result, knowledge, policy):
     titles = {
         "overview": "Overview",
         "products": "Products & Orders",
-        "schemes": "Schemes",
+        "schemes": "Schemes & Offers",
         "retailer": "Retailer Insights",
-        "competition": "Competitors",
+        "competition": "Competitor & market intelligence",
         "performance": "Performance",
-        "actions": "Next Steps",
     }
     return {
         "schema_version": "2.0",
@@ -239,7 +247,9 @@ def build_business_report(config, result, knowledge, policy):
         "analysis_policy_version": policy["version"],
         "legacy": False,
         "tabs": [
-            {"id": m["id"], "title": titles[m["id"]]} for m in policy["modules"] if m["include_in_report"]
+            {"id": m["id"], "title": titles[m["id"]]}
+            for m in policy["modules"]
+            if m["include_in_report"] and m["id"] != "actions"
         ],
         "metrics": metrics,
         "overview": {
@@ -299,14 +309,6 @@ def build_business_report(config, result, knowledge, policy):
             "improvements": data["coaching"]["improvements"],
             "suggested_responses": [
                 c["suggested_response"] for c in data["coaching"]["improvements"] if c["suggested_response"]
-            ],
-        },
-        "next_steps": {
-            "assessment": data["coverage"]["action_items"],
-            "commitments": [a for a in actions if a["type"] == "commitment"],
-            "unresolved_issues": [a for a in actions if a["type"] == "unresolved"],
-            "recommendations": [
-                a for a in actions if a["type"] in {"recommended_follow_up", "next_visit_opportunity"}
             ],
         },
         # Retained in JSON/API for diagnostics; not a standalone report section.

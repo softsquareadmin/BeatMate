@@ -11,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
-from backend.app.services.business_report import label
+from backend.app.services.business_report import label, scheme_acceptance
 
 
 def business_pdf(report):
@@ -122,6 +122,8 @@ def business_pdf(report):
     )
 
     for tab in p["tabs"]:
+        if tab["id"] == "actions":
+            continue
         heading(tab["title"])
         if tab["id"] == "overview":
             overview = p["overview"]
@@ -143,60 +145,36 @@ def business_pdf(report):
         elif tab["id"] == "products":
             data = p["products_and_orders"]
             table(
-                ["Product / Pack", "Outcome", "Purchase driver / Reason"],
+                ["Product / Pack", "Outcome", "Quantity", "Purchase driver / Reason"],
                 [
                     [
                         r["product_label"],
                         r["outcome_label"],
-                        "\n".join(v for v in (r["driver_label"], r["reason"], r["order_details"]) if v),
+                        r.get("order_details") if r["outcome"] == "accepted" else "—",
+                        "\n".join(v for v in (r["driver_label"], r["reason"]) if v),
                     ]
                     for r in data["product_matrix"]
                 ],
-                [135, 90, 270],
+                [110, 75, 100, 210],
             )
             for title, group in (
                 ("Upselling & cross-selling", "sales_opportunities"),
-                ("Purchase barriers", "purchase_barriers"),
-                ("Recommended opportunities", "next_opportunities"),
             ):
                 write(title, "Heading3")
                 records(data[group], ("product_label", "type_label", "status_label", "description"))
         elif tab["id"] == "schemes":
-            write(
-                f"Schemes communicated: {value(metrics['schemes_communicated'])} · Influenced purchase: {value(metrics['schemes_influenced_purchase'])}"
-            )
-            for row in p["schemes"]["schemes_discussed"]:
-                write(row["scheme_name"] + " · " + row["product_label"], "Heading3")
-                table(
-                    ["Detail", "Value"],
+            write("Schemes discussed", "Heading3")
+            table(
+                ["Explained scheme", "Accepted?"],
+                [
                     [
-                        [title, row[field]]
-                        for title, field in (
-                            ("Communicated terms", "communicated_terms"),
-                            ("Approved terms", "approved_terms"),
-                            ("Promotional benefit", "promotional_benefit"),
-                            ("Eligibility", "eligibility_status"),
-                            ("Accuracy", "accuracy_label"),
-                            ("Influence", "influence_label"),
-                            ("Retailer response", "retailer_response"),
-                        )
-                    ],
-                    [135, 360],
-                )
-            rate = metrics["compliance_percentage"]
-            write(
-                f"Promotion compliance: {rate:g}%"
-                if rate is not None
-                else "Promotion compliance: Not assessable"
+                        "\n".join((row["scheme_name"], row["product_label"], row["communicated_terms"])),
+                        scheme_acceptance(row),
+                    ]
+                    for row in p["schemes"]["schemes_discussed"]
+                ],
+                [380, 115],
             )
-            if metrics["schemes_communicated"] is not None:
-                write(
-                    f"Matched: {metrics['compliance_matched']} · Mismatched: {metrics['compliance_mismatch']} · Not assessable: {metrics['compliance_not_assessable']}"
-                )
-            write("Missed applicable schemes: " + label(metrics["missed_scheme_status"]))
-            records(p["schemes"]["missed_schemes"], ("product_label", "reason"))
-            if metrics["missed_scheme_status"] == "not_assessable":
-                write(p["schemes"]["scope_note"] or "Scheme eligibility could not be established.")
         elif tab["id"] == "retailer":
             for title, group in (
                 ("Primary purchase drivers", "purchase_drivers"),
@@ -205,14 +183,6 @@ def business_pdf(report):
             ):
                 write(title, "Heading3")
                 records(p["retailer"][group], ("title", "description", "finding_type"))
-            table(
-                ["Product", "Buying behaviour"],
-                [
-                    [row["product_label"], "\n".join(v for v in (row["driver_label"], row["reason"]) if v)]
-                    for row in p["retailer"]["buying_behaviour"]
-                ],
-                [135, 360],
-            )
         elif tab["id"] == "competition":
             for row in p["competitors"]["competitor_records"]:
                 write(
@@ -287,22 +257,6 @@ def business_pdf(report):
                     ("title", "description", "recommended_approach", "suggested_response"),
                 )
             write("Suggested sales responses are AI recommendations, not transcript quotations.")
-        elif tab["id"] == "actions":
-            for title, group in (
-                ("Agreed commitments", "commitments"),
-                ("Unresolved issues", "unresolved_issues"),
-                ("Next visit opportunities · recommendations", "recommendations"),
-            ):
-                write(title, "Heading3")
-                for row in p["next_steps"][group]:
-                    write(row["title"], "Heading3")
-                    write(row["description"])
-                    if row["owner"]:
-                        write("Owner: " + row["owner"])
-                    if row["due_date"]:
-                        write("Due: " + row["due_date"])
-                if not p["next_steps"][group]:
-                    write("No commitments or follow-ups identified.")
 
     def footer(canvas, doc):
         canvas.saveState()

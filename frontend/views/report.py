@@ -4,6 +4,7 @@ from datetime import datetime
 
 import streamlit as st
 
+from backend.app.services.business_report import scheme_acceptance
 from frontend.components.report_design import card, empty, expandable_list, insight, note, pill, table, text
 from frontend.services import api
 from frontend.views.legacy_report import render_legacy_report
@@ -57,7 +58,6 @@ def _opportunities(items, key, message):
 
 
 def _overview(p, key):
-    st.subheader("Visit overview")
     left, right = st.columns([1.5, 1])
     with left, card("Executive summary", key + "summary"):
         st.write(p["overview"]["summary"])
@@ -113,16 +113,22 @@ def _overview(p, key):
 
 
 def _products(p, key):
-    st.subheader("Products & order analysis")
     data = p["products_and_orders"]
-    with card(
-        "Product & order matrix", key + "matrix", "Product outcomes, buying drivers and sales opportunities"
-    ):
-        outcome = st.selectbox(
+
+    def outcome_filter():
+        return st.selectbox(
             "Filter by outcome",
             ["All", "Accepted", "Rejected", "Deferred", "Discussed only", "Unknown"],
             key=key + "outcome_filter",
+            label_visibility="collapsed",
         )
+
+    with card(
+        "Product & order matrix",
+        key + "matrix",
+        "Product outcomes, buying drivers and sales opportunities",
+        header_action=outcome_filter,
+    ) as outcome:
         records = [
             row
             for row in data["product_matrix"]
@@ -130,105 +136,44 @@ def _products(p, key):
         ]
         if records:
             table(
-                ["Product / Pack", "Outcome", "Purchase Driver / Reason"],
+                ["Product / Pack", "Outcome", "Quantity", "Purchase Driver / Reason"],
                 [
                     [
                         f"<strong>{text(row['product_label'])}</strong><small>{text(row['brand'])}</small>",
                         pill(row["outcome"]),
-                        f"<strong>{text(row['driver_label'])}</strong><p>{text(row['reason'])}</p>"
-                        + (
-                            f"<small>{text(row['order_details'])}</small>" if row.get("order_details") else ""
-                        ),
+                        text(row.get("order_details")) if row["outcome"] == "accepted" else text(None),
+                        f"<strong>{text(row['driver_label'])}</strong><p>{text(row['reason'])}</p>",
                     ]
                     for row in records
                 ],
             )
         else:
             empty("No matching product records available.")
-        note(
-            "Outcomes reflect discussion or commitments. Purchase units and promotional benefits may vary by product."
-        )
-    left, right = st.columns(2)
-    with left, card("Upselling & cross-selling", key + "opportunities"):
+    with card("Upselling & cross-selling", key + "opportunities"):
         _opportunities(data["sales_opportunities"], key + "opportunities", "No sales attempts identified.")
-    with right, card("Purchase barriers", key + "barriers"):
-        expandable_list(
-            data["purchase_barriers"],
-            key + "barriers",
-            lambda row: insight(row["product_label"], row["description"], row["outcome"].capitalize()),
-            "No purchase barriers identified.",
-        )
-    with card(
-        "Next sales opportunities", key + "next_opportunities", "Suggestions, not purchase commitments"
-    ):
-        _opportunities(
-            data["next_opportunities"], key + "next_opportunities", "No additional opportunities identified."
-        )
 
 
 def _schemes(p, key):
-    st.subheader("Schemes & promotion effectiveness")
-    metrics, data = p["metrics"], p["schemes"]
-    left, right = st.columns(2)
-    with left, card("Schemes communicated", key + "scheme_count"):
-        st.markdown(
-            f"**{metrics['schemes_communicated'] if metrics['schemes_communicated'] is not None else 'Not assessable'}**"
-        )
-    with right, card("Influenced purchase", key + "scheme_influence"):
-        st.markdown(
-            f"**{metrics['schemes_influenced_purchase'] if metrics['schemes_influenced_purchase'] is not None else 'Not assessable'}**"
-        )
-    with card("Schemes discussed", key + "schemes", "Expand an offer to review its terms and outcome"):
-        for item in data["schemes_discussed"]:
-            with st.expander(item["product_label"] + " · " + item["scheme_name"]):
-                st.markdown(
-                    pill(item["accuracy"]) + " " + pill(item["influence_label"]), unsafe_allow_html=True
-                )
-                table(
-                    ["Approved terms", "Communicated terms"],
-                    [[text(item["approved_terms"]), text(item["communicated_terms"])]],
-                )
-                insight("Promotional benefit", item["promotional_benefit"])
-                insight("Eligibility", item["eligibility_status"].replace("_", " ").capitalize())
-                insight("Retailer response & purchase impact", item["retailer_response"])
-        if not data["schemes_discussed"]:
-            empty("No communicated schemes identified.")
-    left, right = st.columns(2)
-    with left, card("Promotion compliance", key + "compliance"):
-        if metrics["schemes_communicated"] is not None:
-            insight("Correctly communicated", f"{metrics['compliance_matched']} assessable scheme(s)")
-            insight("Mismatched terms", f"{metrics['compliance_mismatch']} assessable scheme(s)")
-            insight("Accuracy not assessable", f"{metrics['compliance_not_assessable']} scheme(s)")
+    rows = p["schemes"]["schemes_discussed"]
+    with card("Schemes discussed", key + "schemes"):
+        if rows:
+            table(
+                ["Explained scheme", "Accepted?"],
+                [
+                    [
+                        f"<strong>{text(row['scheme_name'])}</strong>"
+                        f"<small>{text(row['product_label'])}</small>"
+                        f"<p>{text(row['communicated_terms'])}</p>",
+                        pill(scheme_acceptance(row)),
+                    ]
+                    for row in rows
+                ],
+            )
         else:
-            empty("Scheme communication could not be assessed.")
-        rate = metrics["compliance_percentage"]
-        note(
-            f"Compliance: {rate:g}% of eligible, assessable schemes."
-            if rate is not None
-            else "Compliance not assessable: no eligible schemes with sufficient approved terms."
-        )
-        status = metrics["missed_scheme_status"]
-        insight(
-            "Missed applicable schemes",
-            "No applicable schemes missed within the eligible catalogue scope."
-            if status == "none_missed"
-            else "Not assessable."
-            if status == "not_assessable"
-            else f"{len(data['missed_schemes'])} applicable scheme(s) missed.",
-        )
-        for item in data["missed_schemes"]:
-            insight(item["product_label"], item["reason"])
-        if status == "not_assessable" or data["scope_note"]:
-            note(data["scope_note"] or "Scheme eligibility could not be established.")
-    with right, card("Purchase influence", key + "influence"):
-        for item in data["schemes_discussed"]:
-            insight(item["influence_label"], item["retailer_response"], item["product_label"])
-        if not data["schemes_discussed"]:
-            empty("No purchase influence identified.")
+            empty("No communicated schemes identified.")
 
 
 def _retailer(p, key):
-    st.subheader("Retailer insights")
     data = p["retailer"]
     with card("What influences this retailer?", key + "drivers"):
         expandable_list(
@@ -237,21 +182,6 @@ def _retailer(p, key):
             lambda row: insight(row["title"], row["description"], row["finding_type"].replace("_", " ")),
             "No purchase drivers established.",
         )
-    with card("Buying behaviour by product", key + "behaviour"):
-        rows = data["buying_behaviour"]
-        if rows:
-            table(
-                ["Product", "Buying behaviour"],
-                [
-                    [
-                        text(row["product_label"]),
-                        f"<strong>{text(row['driver_label'])}</strong><p>{text(row['reason'])}</p>",
-                    ]
-                    for row in rows
-                ],
-            )
-        else:
-            empty("No product-level behaviour available.")
     left, right = st.columns(2)
     with left, card("Retailer concerns", key + "retailer_concerns"):
         expandable_list(
@@ -353,7 +283,6 @@ def _select_detail(rows, display, key, id_field, nested, render, modal):
 
 
 def _competitors(p, key, nested):
-    st.subheader("Competitor & market intelligence")
     data = p["competitors"]
     with card(
         "Competitors identified", key + "competitors", "Select a row to view its detailed intelligence"
@@ -422,7 +351,6 @@ def _competitors(p, key, nested):
 
 
 def _performance(p, key):
-    st.subheader("Salesperson performance")
     data, coverage = p["performance"], p["performance"]["coverage"]
     left, right = st.columns([1.5, 1])
     with left, card("Overall effectiveness", key + "effectiveness"):
@@ -436,21 +364,22 @@ def _performance(p, key):
                 f'<div class="bm-report-score"><svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true"><circle cx="66" cy="66" r="58" fill="none" stroke="#E8EDF5" stroke-width="10"/><circle cx="66" cy="66" r="58" fill="none" stroke="{color}" stroke-width="10" stroke-dasharray="{circumference * score / 100:.3f} {circumference:.3f}" transform="rotate(-90 66 66)"/></svg><div><strong>{score:g}%</strong><small>Weighted score</small></div></div>',
                 unsafe_allow_html=True,
             )
-        st.caption(
-            f"{coverage['assessed_criteria']} of {coverage['total_criteria']} criteria assessed · {coverage['assessed_weight']:g}% weight coverage"
+        st.markdown(
+            '<div class="bm-report-score-summary">'
+            f"<span>{coverage['assessed_criteria']} of {coverage['total_criteria']} criteria assessed"
+            f" · {coverage['assessed_weight']:g}% weight coverage</span>"
+            f"<span>Assessed: {coverage['assessed_criteria']}"
+            f" · Not applicable: {coverage['not_applicable']}"
+            f" · Not assessable: {coverage['not_assessable']}</span></div>",
+            unsafe_allow_html=True,
         )
-    with right, card("Assessment coverage", key + "assessment"):
-        table(
-            ["Assessed", "Not applicable", "Not assessable"],
-            [
-                [
-                    text(coverage["assessed_criteria"]),
-                    text(coverage["not_applicable"]),
-                    text(coverage["not_assessable"]),
-                ]
-            ],
+    with right, card("Strengths", key + "strengths"):
+        expandable_list(
+            data["strengths"],
+            key + "strengths",
+            lambda row: insight(row["title"], row["description"]),
+            "No specific strengths identified.",
         )
-        note("The backend calculates the weighted result using applicable, assessed criteria only.")
     left, right = st.columns([1.5, 1])
     with (
         left,
@@ -466,13 +395,6 @@ def _performance(p, key):
                     st.progress(item["score"] / 10)
                 st.write(item["justification"])
     with right:
-        with card("Strengths", key + "strengths"):
-            expandable_list(
-                data["strengths"],
-                key + "strengths",
-                lambda row: insight(row["title"], row["description"]),
-                "No specific strengths identified.",
-            )
         with card("Coaching priorities", key + "improvements"):
             expandable_list(
                 data["improvements"],
@@ -487,36 +409,6 @@ def _performance(p, key):
                 empty("No specific response suggested.")
             else:
                 note("AI-generated coaching suggestions, not transcript quotations.")
-
-
-def _next_steps(p, key):
-    st.subheader("Action items & next visit")
-    data = p["next_steps"]
-    labels = (
-        ("Agreed commitments", "commitments"),
-        ("Unresolved issues", "unresolved_issues"),
-        ("Next visit opportunities", "recommendations"),
-    )
-    for column, (title, group) in zip(st.columns(3), labels, strict=True):
-        with column, card(title, key + group + "count"):
-            count = (
-                len(data[group])
-                if data["assessment"] in {"assessed", "discussed", "not_discussed"}
-                else "Not assessable"
-            )
-            st.markdown(f"**{count}**")
-    left, right = st.columns(2)
-    with left, card("Agreed commitments", key + "commitments", "Actual stated follow-up commitments"):
-        _actions(data["commitments"], key + "commitments")
-    with (
-        right,
-        card("Unresolved issues", key + "unresolved", "Commercial issues requiring further discussion"),
-    ):
-        _actions(data["unresolved_issues"], key + "unresolved")
-    with card(
-        "Next visit opportunities", key + "recommendations", "Suggested actions only — not agreed tasks"
-    ):
-        _actions(data["recommendations"], key + "recommendations")
 
 
 def _conversation(session_id, key):
@@ -643,12 +535,17 @@ def render_report(session_id, run_id, compact=False, report_only=False):
                     f'<div class="bm-report-kpi"><small>{title}</small><strong>{text(value)}</strong><p>{text(detail)}</p></div>',
                     unsafe_allow_html=True,
                 )
-        tabs = p["tabs"]
+        tabs = [tab for tab in p["tabs"] if tab["id"] != "actions"]
+        tab_titles = {tab["id"]: tab["title"] for tab in tabs}
+        tab_titles["schemes"] = "Schemes & Offers"
+        tab_titles["competition"] = "Competitor & market intelligence"
+        if st.session_state.get(key + "tab") == "actions":
+            st.session_state[key + "tab"] = tabs[0]["id"]
         with st.container(key="report_tabs_" + run_id):
             selected = st.radio(
                 "Report section",
                 [t["id"] for t in tabs],
-                format_func=lambda value: next(t["title"] for t in tabs if t["id"] == value),
+                format_func=tab_titles.__getitem__,
                 horizontal=True,
                 label_visibility="collapsed",
                 key=key + "tab",
@@ -663,7 +560,6 @@ def render_report(session_id, run_id, compact=False, report_only=False):
                 "schemes": _schemes,
                 "retailer": _retailer,
                 "performance": _performance,
-                "actions": _next_steps,
             }[selected](p, key)
         if st.session_state.get(key + "conversation_visible"):
             with st.expander("Recording & transcript", expanded=True):

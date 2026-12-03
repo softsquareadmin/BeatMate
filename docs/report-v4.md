@@ -62,11 +62,15 @@ Coverage distinguishes assessed/discussed/not discussed/unknown/not applicable/n
 
 ## Streamlit behaviour
 
-The upload form stays above the report and retains its 50 MB limit, supported formats and submission flow. The duplicate Analysis Results wrapper is removed for completed uploads. The report renders the Store Visit Intelligence header, store name, metadata, three KPI cards and seven tabs:
+The upload form stays above the report and retains its 50 MB limit, supported formats and submission flow. The duplicate Analysis Results wrapper is removed for completed uploads. The report renders the Store Visit Intelligence header, store name, metadata, three KPI cards and six tabs:
 
-Overview; Products & Orders; Schemes; Retailer Insights; Competitors; Performance; Next Steps.
+Overview; Products & Orders; Schemes & Offers; Retailer Insights; Competitor & market intelligence; Performance.
 
-The renderer is a Streamlit fragment, keeping report interactions from rerunning unrelated page requests. The full payload is cached in session state by immutable run ID. Filters, tabs, expandable schemes, Show More/Less and detail modals use cached data. Lists show three records initially and grow naturally. Compact competitor/objection tables use keyboard-accessible native buttons spanning each row, styled over escaped display cells. This avoids canvas-grid selection/focus problems after dismissing a dialog. Dialogs render after parent widgets. Inside the existing configuration-test modal, selected record details use an expanded panel because Streamlit does not support nested dialogs. Test reports continue to hide exports.
+The Next Steps tab and its dedicated presentation data are omitted, including from PDF exports and older cached report navigation.
+
+Schemes & Offers uses a two-column table: the explained scheme (name, product and communicated terms), followed by acceptance. Demonstrated scheme-driven conversion or upselling is Accepted; explicit rejection is Not accepted. Other cases show Not established, including regular purchases where scheme acceptance is unclear. The page and PDF omit scheme KPI cards, promotion compliance and purchase influence sections.
+
+The renderer is a Streamlit fragment, keeping report interactions from rerunning unrelated page requests. The full payload is cached in session state by immutable run ID. Filters, tabs, Show More/Less and detail modals use cached data. Lists show three records initially and grow naturally. Compact competitor/objection tables use keyboard-accessible native buttons spanning each row, styled over escaped display cells. This avoids canvas-grid selection/focus problems after dismissing a dialog. Dialogs render after parent widgets. Inside the existing configuration-test modal, selected record details use an expanded panel because Streamlit does not support nested dialogs. Test reports continue to hide exports.
 
 PDF/Print prepares a downloadable PDF from the same presentation; the PDF viewer supplies printing. JSON downloads the cached selected-run payload. PDF contains all available report sections regardless of the currently selected UI tab/filter. Neither export invokes AI. PDF uses an available host Unicode font; complex-script shaping remains dependent on the installed ReportLab/font environment and should be checked for non-English reports.
 

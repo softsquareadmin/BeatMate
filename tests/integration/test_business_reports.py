@@ -50,7 +50,9 @@ def test_saved_reports_conversation_and_repeatable_additive_update(
         policy_module, "analysis_policy", lambda: {"version": 999, "modules": [], "categories": []}
     )
     first = report_data(db, session["id"], run.id)
-    assert len(first["presentation"]["tabs"]) == 7
+    assert len(first["presentation"]["tabs"]) == 6
+    assert all(tab["id"] != "actions" for tab in first["presentation"]["tabs"])
+    assert "next_steps" not in first["presentation"]
 
     app.dependency_overrides[get_db] = lambda: db
     try:

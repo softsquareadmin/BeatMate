@@ -227,7 +227,8 @@ def test_report_tabs_filters_and_show_more_use_cached_payload(structured_report,
         "from frontend.views.report import render_report\nrender_report('session', 'run')"
     ).run(timeout=10)
     assert not app.exception
-    for tab in ("products", "schemes", "retailer", "competition", "performance", "actions", "overview"):
+    assert "Next Steps" not in app.radio(key="report:run:tab").options
+    for tab in ("products", "schemes", "retailer", "competition", "performance", "overview"):
         app.radio(key="report:run:tab").set_value(tab).run()
         assert not app.exception, tab
         if tab == "products":

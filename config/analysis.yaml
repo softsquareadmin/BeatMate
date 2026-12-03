@@ -94,7 +94,7 @@ modules:
   name: Action Items & Next Visit Strategy
   objective: Separate agreed commitments from recommendations.
   instructions: Extract once; reference canonical records rather than duplicating commercial facts.
-  include_in_report: true
+  include_in_report: false
   topics:
   - id: actions.next_steps
     name: Commitments & Next Visit Opportunities
