@@ -269,6 +269,40 @@ def test_report_tabs_filters_and_show_more_use_cached_payload(structured_report,
     assert not any(path.endswith("/audio") for path in paths)
 
 
+def test_scheme_review_refreshes_older_report_cache(structured_report, monkeypatch):
+    structured_report["presentation"]["schemes"]["communication_review"] = [{
+        "scheme_name": "Configured gift", "product_label": "Rava", "configured_terms": "One free pack",
+        "communicated_terms": "One free pack", "communication_status": "Explained",
+    }]
+    paths = []
+
+    def get(path, **kwargs):
+        paths.append(path)
+        return deepcopy(structured_report)
+
+    monkeypatch.setattr(api, "get", get)
+    app = AppTest.from_string(
+        "import streamlit as st\n"
+        "st.session_state['report_payload:run'] = {'presentation': {}}\n"
+        "from frontend.views.report import render_report\nrender_report('session', 'run')"
+    ).run()
+    app.radio(key="report:run:tab").set_value("schemes").run()
+    assert not app.exception and not app.error
+    assert any("Configured gift" in item.value and "Explained" in item.value for item in app.markdown)
+    assert paths == ["/sessions/session/runs/run/report"]
+
+
+def test_missing_scheme_comparison_reports_api_mismatch(structured_report):
+    p = deepcopy(structured_report["presentation"])
+    p["schemes"].pop("communication_review")
+    app = AppTest.from_string(
+        "from frontend.views.report import _schemes\n" + f"_schemes({p!r}, 'test:')"
+    ).run()
+    assert not app.exception
+    assert "running API" in app.error[0].value
+    assert not any("No configured schemes" in item.value for item in app.markdown)
+
+
 def test_order_preview_uses_accepted_products_and_closes_without_saving(structured_report, monkeypatch):
     paths = []
     original = deepcopy(structured_report)

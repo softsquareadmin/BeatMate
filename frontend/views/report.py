@@ -21,7 +21,7 @@ from frontend.views.legacy_report import render_legacy_report
 
 
 def cached_report(session_id, run_id):
-    key = "report_payload:" + run_id
+    key = "report_payload:scheme_communication_v1:" + run_id
     if key not in st.session_state:
         st.session_state[key] = api.get(f"/sessions/{session_id}/runs/{run_id}/report")
     return st.session_state[key]
@@ -176,8 +176,12 @@ def _products(p, key, nested=False):
 
 
 def _schemes(p, key):
-    rows = p["schemes"].get("communication_review", [])
+    data = p["schemes"]
     with card("Scheme communication", key + "schemes"):
+        if "communication_review" not in data:
+            st.error("Scheme comparison is unavailable from the running API. Restart BeatMate to load the updated report service.")
+            return
+        rows = data["communication_review"]
         if rows:
             table(
                 ["Configured scheme", "Sales rep explanation", "Explained?"],
@@ -193,7 +197,7 @@ def _schemes(p, key):
                 ],
             )
         else:
-            empty("No configured schemes available for this report. Add schemes in Business Knowledge and reanalyse.")
+            empty("This analysis was saved without any applicable configured schemes. Schemes added later require a new analysis.")
 
 
 def _retailer(p, key):
