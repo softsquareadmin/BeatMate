@@ -7,7 +7,7 @@ import streamlit as st
 
 from frontend.components.design import apply_theme, hint, masthead, notify, title
 from frontend.services.api import APIError
-from frontend.views import configurations, knowledge, platform, recent, upload
+from frontend.views import configurations, home, knowledge, live, platform, recent, upload
 
 st.set_page_config(
     page_title="BeatMate · Field sales intelligence",
@@ -20,7 +20,11 @@ page = masthead()
 notify()
 
 try:
-    if page == "Upload Recording":
+    if page == "Home":
+        home.render()
+    elif page == "Live Session":
+        live.render()
+    elif page == "Upload Recording":
         upload.render()
     elif page == "Configurations":
         configurations.render()

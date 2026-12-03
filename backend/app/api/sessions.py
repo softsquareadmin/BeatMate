@@ -47,6 +47,7 @@ def upload(
     language: Annotated[str, Form(max_length=100)] = "Auto-detect",
     conversation_type: Annotated[str, Form(max_length=200)] = "Retail store visit",
     territory: Annotated[str, Form(max_length=200)] = "",
+    address: Annotated[str, Form(max_length=1000)] = "",
     is_test: Annotated[bool, Form()] = False,
     db: Session = Depends(get_db),
 ):
@@ -59,6 +60,7 @@ def upload(
             "configuration_id": configuration_id,
             "salesperson": "Test Rep" if is_test else salesperson.strip(),
             "store": "Test Shop" if is_test else store.strip(),
+            "address": address.strip(),
             "recording_date": recording_date,
             "consent": consent,
             "name": name.strip(),

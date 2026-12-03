@@ -164,6 +164,7 @@ class Pipeline:
                 "name": session.name,
                 "salesperson": session.salesperson,
                 "store": session.store,
+                "address": session.address,
                 "language_hint": session.language,
                 "conversation_type": session.conversation_type,
                 "recording_date": session.recording_date.isoformat(),

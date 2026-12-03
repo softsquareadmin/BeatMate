@@ -1,4 +1,14 @@
 :root{--navy:#0B2545;--blue:#1D5BFF;--orange:#F5821F;--ink:#0F1B2D;--muted:#52607A;--line:#DCE3EE}
+.bm-brand .bm-profile{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.bm-brand .bm-profile>span{display:flex;align-items:center;gap:8px;font-size:13px;color:white}
+.bm-brand .bm-profile small{font-size:12px;font-weight:400}
+.st-key-home_visits_table{gap:0!important;overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.st-key-home_visits_table [data-testid="stHorizontalBlock"]{min-width:750px;flex-wrap:nowrap!important;gap:0!important}
+.st-key-home_visits_table [data-testid="stMarkdownContainer"]{margin:0!important}
+.st-key-home_visits_table [data-testid="stColumn"]{min-width:0!important}
+[class*="st-key-home_visit_"]{min-width:750px;border-top:1px solid var(--line)}
+.st-key-home_visits_table [data-testid="stButton"]{padding:4px 6px}
+.st-key-home_visits_table button{min-height:34px!important;padding:4px 8px!important;white-space:nowrap}
 
 /* V4 report: native widgets and escaped, responsive presentation primitives. */
 [class*="st-key-report_view_"]{gap:16px!important}

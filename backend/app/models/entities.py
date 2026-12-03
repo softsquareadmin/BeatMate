@@ -1,9 +1,10 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -89,6 +90,7 @@ class Conversation(Identity, Base):
     name: Mapped[str] = mapped_column(String(300))
     salesperson: Mapped[str] = mapped_column(String(200))
     store: Mapped[str] = mapped_column(String(200))
+    address: Mapped[str] = mapped_column(String(1000), default="", server_default="")
     language: Mapped[str] = mapped_column(String(100))
     conversation_type: Mapped[str] = mapped_column(String(200))
     territory: Mapped[str] = mapped_column(String(200), default="")
@@ -98,6 +100,17 @@ class Conversation(Identity, Base):
     status: Mapped[str] = mapped_column(String(40), default="uploading", index=True)
     consent_recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class ScheduledVisit(Identity, Base):
+    __tablename__ = "scheduled_visits"
+    organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"), index=True)
+    visit_date: Mapped[date] = mapped_column(Date, index=True)
+    store: Mapped[str] = mapped_column(String(200))
+    address: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    salesperson: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    configuration_id: Mapped[UUID | None] = mapped_column(ForeignKey("configurations.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=text("now()"))
 
 
 class AudioFile(Identity, Base):

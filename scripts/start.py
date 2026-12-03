@@ -70,7 +70,7 @@ def main():
     backend_fields = {field.upper() for field in Settings.model_fields}
     backend_fields.update(entry["api_key_env"] for entry in LLMClient().declarations().values())
     backend_env = process_environment(values, backend_fields)
-    frontend_env = process_environment(values, {"API_BASE_URL"})
+    frontend_env = process_environment(values, {"API_BASE_URL", "DISPLAY_NAME"})
     commands = [
         (
             "FastAPI",

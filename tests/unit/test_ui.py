@@ -75,7 +75,7 @@ def ui_api(monkeypatch, config):
             }
         if path.endswith("/csv/export"):
             return b"name,brand\n"
-        if path in ("/knowledge/products", "/knowledge/schemes", "/sessions"):
+        if path in ("/knowledge/products", "/knowledge/schemes", "/sessions", "/visits"):
             return []
         if path == "/platform/models":
             return {
@@ -122,6 +122,8 @@ def assert_clean(app):
 def test_all_navigation_pages_render(ui_api):
     app = AppTest.from_file("frontend/app.py").run()
     assert_clean(app)
+    assert app.radio(key="navigation").value == "Home"
+    app.radio(key="navigation").set_value("Upload Recording").run()
     assert app.button[0].disabled  # no recording or visit fields
     assert not app.checkbox
     assert not app.expander
@@ -246,6 +248,7 @@ def test_schemes_have_row_edit_and_delete_actions(ui_api, monkeypatch):
 
 def test_audio_test_dialog_uses_separate_upload_state_and_saves_changes(ui_api):
     app = AppTest.from_file("frontend/app.py").run()
+    app.radio(key="navigation").set_value("Upload Recording").run()
     main_key = app.session_state["upload_key:main"]
     app.radio(key="navigation").set_value("Configurations").run()
     name = next(widget for widget in app.text_input if widget.label == "Configuration name")

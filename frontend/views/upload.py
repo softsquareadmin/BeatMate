@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, time, timedelta, timezone
 from uuid import uuid4
 
@@ -34,6 +35,10 @@ def upload_controls(configurations, test_configuration=None):
     st.session_state.setdefault("upload_key:" + flow, str(uuid4()))
     suffix = st.session_state["upload_key:" + flow]
     prefix = f"upload:{suffix}:"
+    if not test_configuration:
+        st.session_state.setdefault(prefix + "salesperson", os.getenv("DISPLAY_NAME", ""))
+        if st.session_state.get(prefix + "configuration") not in {r["id"] for r in configurations}:
+            st.session_state.pop(prefix + "configuration", None)
     with st.container(border=True, key="card_upload_form_" + flow):
         if test_configuration:
             details, audio = st.container(), st.container()
@@ -67,6 +72,7 @@ def upload_controls(configurations, test_configuration=None):
             store = right.text_input(
                 "Store name", placeholder="e.g. Sri Murugan Stores", key=prefix + "store", max_chars=200
             )
+            address = st.text_input("Address (optional)", key=prefix + "address", max_chars=1000)
         with audio, st.container(key="upload_audio_" + flow):
             section("Upload audio", number=2)
             file = st.file_uploader(
@@ -92,6 +98,7 @@ def upload_controls(configurations, test_configuration=None):
                         "configuration_id": config_id,
                         "salesperson": rep,
                         "store": store,
+                        "address": address,
                         "is_test": str(bool(test_configuration)).lower(),
                         "recording_date": datetime.combine(date, time(12), tzinfo=IST).isoformat(),
                     }

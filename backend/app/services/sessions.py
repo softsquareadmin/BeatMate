@@ -152,6 +152,7 @@ def create_upload(db, file, metadata, key):
         name=metadata["name"] or f"{metadata['store']} · {metadata['recording_date'].date()}",
         salesperson=metadata["salesperson"],
         store=metadata["store"],
+        address=metadata.get("address", ""),
         language=metadata["language"],
         conversation_type=metadata["conversation_type"],
         territory=metadata["territory"],

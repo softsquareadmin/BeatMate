@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from backend.app.api import configurations, knowledge, platform, sessions
+from backend.app.api import configurations, knowledge, platform, sessions, visits
 from backend.app.core.database import engine
 from backend.app.core.errors import AppError
 from backend.app.core.settings import get_settings
@@ -70,5 +70,5 @@ def ready():
     return {"status": "ready"}
 
 
-for router in (configurations.router, knowledge.router, platform.router, sessions.router):
+for router in (configurations.router, knowledge.router, platform.router, sessions.router, visits.router):
     app.include_router(router, prefix="/api")

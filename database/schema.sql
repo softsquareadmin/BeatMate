@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 	name VARCHAR(300) NOT NULL, 
 	salesperson VARCHAR(200) NOT NULL, 
 	store VARCHAR(200) NOT NULL, 
+	address VARCHAR(1000) DEFAULT '' NOT NULL,
 	language VARCHAR(100) NOT NULL, 
 	conversation_type VARCHAR(200) NOT NULL, 
 	territory VARCHAR(200) NOT NULL, 
@@ -454,5 +455,26 @@ DO $$ BEGIN
       FOR EACH ROW EXECUTE FUNCTION beatmate_immutable_version();
   END IF;
 END $$;
+
+
+CREATE TABLE IF NOT EXISTS scheduled_visits (
+	organization_id UUID NOT NULL,
+	visit_date DATE NOT NULL,
+	store VARCHAR(200) NOT NULL,
+	address VARCHAR(1000) DEFAULT '' NOT NULL,
+	salesperson VARCHAR(200) DEFAULT '' NOT NULL,
+	configuration_id UUID,
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+	id UUID DEFAULT gen_random_uuid() NOT NULL,
+	PRIMARY KEY (id),
+	FOREIGN KEY(organization_id) REFERENCES organizations (id),
+	FOREIGN KEY(configuration_id) REFERENCES configurations (id)
+)
+
+;
+CREATE INDEX IF NOT EXISTS ix_scheduled_visits_organization_id ON scheduled_visits (organization_id);
+CREATE INDEX IF NOT EXISTS ix_scheduled_visits_visit_date ON scheduled_visits (visit_date);
+ALTER TABLE scheduled_visits ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE scheduled_visits FROM anon, authenticated;
 
 COMMIT;
