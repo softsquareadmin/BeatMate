@@ -1,4 +1,5 @@
 import copy
+import threading
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -50,6 +51,14 @@ def test_recent_usage_buttons_open_their_session_without_eager_usage_fetch(monke
 @pytest.fixture
 def ui_api(monkeypatch, config):
     """TEST MODE API transport for UI interaction tests; no production fallback."""
+    original_start = threading.Thread.start
+
+    def start_test_thread(thread, *args, **kwargs):
+        # The single-process app starts a worker; UI fixtures must not claim real jobs.
+        if thread.name != "beatmate-worker":
+            return original_start(thread, *args, **kwargs)
+
+    monkeypatch.setattr(threading.Thread, "start", start_test_thread)
     row = {
         "id": "20000000-0000-0000-0000-000000000001",
         "name": config.name,

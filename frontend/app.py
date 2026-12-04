@@ -12,6 +12,13 @@ from frontend.components.design import apply_theme, hint, masthead, notify, titl
 from frontend.services.api import APIError
 from frontend.views import configurations, home, knowledge, live, platform, recent, upload
 
+st.set_page_config(
+    page_title="BeatMate · Field sales intelligence",
+    page_icon="🎙️",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
 
 @st.cache_resource
 def _start_worker():
@@ -53,12 +60,6 @@ def _start_worker():
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 _start_worker()
 
-st.set_page_config(
-    page_title="BeatMate · Field sales intelligence",
-    page_icon="🎙️",
-    layout="wide",
-    initial_sidebar_state="collapsed",
-)
 apply_theme()
 page = masthead()
 notify()

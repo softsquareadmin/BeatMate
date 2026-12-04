@@ -3,7 +3,7 @@
 import json
 import re
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import or_, select
@@ -24,10 +24,11 @@ from backend.app.models.entities import (
     Organization,
     PlatformRow,
     ProcessingJob,
+    ScheduledVisit,
     utcnow,
 )
 from backend.app.repositories.common import organization_id, owned, row_dict
-from backend.app.schemas.configuration import ConfigWrite, Configuration, PlatformSettings
+from backend.app.schemas.configuration import Configuration, ConfigWrite, PlatformSettings
 from backend.app.schemas.knowledge import Company, Product, Scheme
 from backend.app.services import configurations as config_service
 from backend.app.services import sessions as session_service
@@ -92,6 +93,8 @@ def delete(path, params=None, **_):
 # ── GET routing ───────────────────────────────────────────────────────────────
 
 def _route_get(path, params, binary):
+    if path == "/visits":
+        return _list_visits(params)
     if path == "/sessions":
         return _list_sessions(params)
     if m := re.fullmatch(r"/sessions/([^/]+)/runs/([^/]+)/report", path):
@@ -207,6 +210,23 @@ def _route_delete(path, params):
 
 
 # ── Sessions ──────────────────────────────────────────────────────────────────
+
+def _list_visits(params):
+    value = params.get("visit_date")
+    try:
+        visit_date = date.fromisoformat(value) if isinstance(value, str) else value
+    except ValueError:
+        raise AppError("visit_date must be a valid date in YYYY-MM-DD format", 422) from None
+    if type(visit_date) is not date:
+        raise AppError("visit_date is required and must be a date in YYYY-MM-DD format", 422)
+    with _db() as db:
+        rows = db.scalars(
+            select(ScheduledVisit)
+            .where(ScheduledVisit.organization_id == organization_id(), ScheduledVisit.visit_date == visit_date)
+            .order_by(ScheduledVisit.visit_time.asc().nulls_last(), ScheduledVisit.created_at, ScheduledVisit.id)
+        )
+        return [row_dict(row) for row in rows]
+
 
 def _list_sessions(params):
     q = params.get("q", "")

@@ -464,9 +464,15 @@ CREATE TABLE IF NOT EXISTS scheduled_visits (
 	address VARCHAR(1000) DEFAULT '' NOT NULL,
 	salesperson VARCHAR(200) DEFAULT '' NOT NULL,
 	configuration_id UUID,
+	visit_time TIME WITHOUT TIME ZONE,
+	status VARCHAR(20) DEFAULT 'pending' NOT NULL,
+	session_mode VARCHAR(20),
 	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
 	id UUID DEFAULT gen_random_uuid() NOT NULL,
 	PRIMARY KEY (id),
+	CONSTRAINT scheduled_visits_status_valid CHECK (status IN ('pending', 'completed')),
+	CONSTRAINT scheduled_visits_mode_valid CHECK (session_mode IN ('live', 'recording')),
+	CONSTRAINT scheduled_visits_completed_has_mode CHECK (status <> 'completed' OR session_mode IS NOT NULL),
 	FOREIGN KEY(organization_id) REFERENCES organizations (id),
 	FOREIGN KEY(configuration_id) REFERENCES configurations (id)
 )

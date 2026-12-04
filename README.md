@@ -50,6 +50,8 @@ Setup is repeatable; seeds use stable IDs and `ON CONFLICT DO NOTHING` to preser
 
 **Existing installations adopting V4 reports:** run [`database/updates/20261203_business_analysis_v2.sql`](database/updates/20261203_business_analysis_v2.sql) in Supabase SQL Editor, then restart the API, worker and UI. This additive update preserves all historical results. See [report architecture, compatibility and verification](docs/report-v4.md).
 
+**Home visit schedule:** run `python scripts/setup_visits.py --apply` to add visit time, status, and mode fields and populate six illustrative visits for today in India. Omit `--apply` to preview, or pass `--date YYYY-MM-DD` for a different date. Existing sample rows and manual edits are preserved. Status is controlled manually in pgAdmin and is independent of recordings. See [Home visits and editing instructions](docs/home-visits.md).
+
 Recording uploads are limited to 50 MB in the UI and backend by default (`MAX_UPLOAD_SIZE_MB=50`). The private buckets are `recordings` and `report-exports`. The setup sets 200 MiB bucket limits; your project's global Storage limit may be lower and must also permit the upload. Files over 6 MiB use TUS with bounded offset recovery. Original paths are `organization_id/session_id/original/recording.ext`. PostgreSQL stores metadata/checksums, not recording binaries/base64. Playback uses short-lived signed URLs. Public database API roles receive no application-table grants.
 
 The illustrative Naga Foods seed is editable. The application is business-neutral. The initial configuration is a draft; publish it before uploading a normal business recording.

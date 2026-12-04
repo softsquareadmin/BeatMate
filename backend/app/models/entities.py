@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -12,6 +12,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    Time,
     UniqueConstraint,
     text,
 )
@@ -104,12 +105,21 @@ class Conversation(Identity, Base):
 
 class ScheduledVisit(Identity, Base):
     __tablename__ = "scheduled_visits"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'completed')", name="scheduled_visits_status_valid"),
+        CheckConstraint("session_mode IN ('live', 'recording')", name="scheduled_visits_mode_valid"),
+        CheckConstraint("status <> 'completed' OR session_mode IS NOT NULL",
+                        name="scheduled_visits_completed_has_mode"),
+    )
     organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"), index=True)
     visit_date: Mapped[date] = mapped_column(Date, index=True)
     store: Mapped[str] = mapped_column(String(200))
     address: Mapped[str] = mapped_column(String(1000), default="", server_default="")
     salesperson: Mapped[str] = mapped_column(String(200), default="", server_default="")
     configuration_id: Mapped[UUID | None] = mapped_column(ForeignKey("configurations.id"))
+    visit_time: Mapped[time | None] = mapped_column(Time)
+    status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
+    session_mode: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=text("now()"))
 
 
