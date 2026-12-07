@@ -9,6 +9,11 @@ def render():
         "Platform Administration",
         "Manage technical processing separately from business configuration.",
     )
+    area = st.selectbox("Administration area", ["AI processing settings", "Platform Operations"])
+    if area == "Platform Operations":
+        from frontend.views.analytics_operations import render as render_operations
+        render_operations()
+        return
     with st.container(border=True, key="card_platform"):
         section("AI processing settings", "Choose provider models available through the LiteLLM Python SDK.")
         refresh = st.button("Refresh Models")

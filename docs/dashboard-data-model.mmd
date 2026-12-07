@@ -1,0 +1,227 @@
+erDiagram
+    organizations ||--o{ sessions : owns
+    organizations ||--o{ products : owns
+    organizations ||--o{ schemes : owns
+    organizations ||--o{ configurations : owns
+    organizations ||--o| platform_settings : has
+    organizations ||--o{ scheduled_visits : plans
+    configurations ||--o{ configuration_versions : publishes
+    configurations ||--o{ analysis_runs : configures
+    configurations o|--o{ scheduled_visits : optionally_configures
+    sessions ||--o| audio_files : stores_original
+    sessions ||--o| conversation_evidence : has
+    sessions ||--o{ speakers : has
+    sessions ||--o{ transcript_segments : has
+    sessions ||--o{ analysis_runs : analyzed_by
+    conversation_evidence o|--o{ analysis_runs : optionally_reused_by
+    analysis_runs ||--o| analysis_results : produces
+    analysis_runs ||--o{ evaluation_results : scores
+    analysis_runs ||--o| processing_jobs : processed_by
+    sessions ||--o{ processing_jobs : has
+    analysis_runs ||--o{ ai_usage : incurs
+    sessions ||--o{ ai_usage : incurs
+    analysis_runs ||--o{ report_exports : exports
+    analysis_runs ||--o{ gateway_files : tracks_cleanup
+    analysis_runs ||--o{ evidence_references : legacy_references
+    sessions ||--o{ evidence_references : legacy_references
+
+    organizations {
+        uuid id PK
+        jsonb profile
+        timestamptz updated_at
+    }
+    sessions {
+        uuid id PK
+        uuid organization_id FK
+        string name
+        string salesperson
+        string store
+        string address
+        string territory
+        string language
+        string conversation_type
+        timestamptz recording_date
+        boolean consent
+        timestamptz consent_recorded_at
+        boolean is_test
+        string status
+        timestamptz created_at
+        string idempotency_key "unique within organization"
+        string request_fingerprint
+    }
+    audio_files {
+        uuid id PK
+        uuid session_id FK,UK
+        string bucket
+        text object_path
+        string mime_type
+        int size_bytes
+        float duration_seconds
+        string checksum
+        string original_filename
+    }
+    conversation_evidence {
+        uuid id PK
+        uuid session_id FK,UK
+        jsonb package "speakers segments observations languages limitations"
+        jsonb input_snapshot
+        string model_alias
+        string provider_model "nullable"
+        string prompt_version
+        string schema_version
+        timestamptz created_at
+    }
+    speakers {
+        uuid id PK
+        uuid session_id FK
+        string speaker_id "unique within session"
+        jsonb data "role attribution and basis"
+    }
+    transcript_segments {
+        uuid id PK
+        uuid session_id FK
+        string segment_id "unique within session"
+        string speaker_id "logical link within session"
+        float start_seconds
+        float end_seconds
+        jsonb data "original translation language uncertainty"
+    }
+    analysis_runs {
+        uuid id PK
+        uuid session_id FK
+        uuid configuration_id FK
+        int configuration_version "nullable version number"
+        uuid evidence_id FK "nullable"
+        string status
+        float overall_score "nullable 0 to 100"
+        string visit_outcome "nullable"
+        int products_discussed_count "nullable"
+        int products_accepted_count "nullable"
+        jsonb config_snapshot
+        jsonb knowledge_snapshot
+        jsonb settings_snapshot
+        jsonb supplementary_data
+        jsonb prompt_snapshot
+        jsonb analysis_policy_snapshot "nullable"
+        string analysis_schema_version "nullable"
+        int analysis_policy_version "nullable"
+        int presentation_policy_version "nullable"
+        string model_alias
+        string provider_model "nullable"
+        string prompt_version
+        text error "nullable"
+        timestamptz created_at
+        timestamptz completed_at "nullable"
+    }
+    analysis_results {
+        uuid run_id PK,FK
+        jsonb response "V2 business arrays and evaluations or legacy response"
+    }
+    evaluation_results {
+        uuid id PK
+        uuid run_id FK
+        string criterion_id
+        string applicability
+        float score "nullable 0 to 10"
+        float weight
+        jsonb data "evaluation including justification"
+    }
+    configurations {
+        uuid id PK
+        uuid organization_id FK
+        string name
+        jsonb definition "roles criteria rubrics and scope"
+        int revision
+        int published_version
+        timestamptz updated_at
+    }
+    configuration_versions {
+        uuid id PK
+        uuid configuration_id FK
+        int version "unique with configuration_id"
+        jsonb definition
+        timestamptz published_at
+    }
+    products {
+        uuid id PK
+        uuid organization_id FK
+        string name
+        jsonb data "brand sku aliases packs benefits"
+    }
+    schemes {
+        uuid id PK
+        uuid organization_id FK
+        string name
+        jsonb data "product text terms dates territory eligibility"
+    }
+    platform_settings {
+        uuid organization_id PK,FK
+        jsonb settings "models retries retention"
+    }
+    scheduled_visits {
+        uuid id PK
+        uuid organization_id FK
+        uuid configuration_id FK "nullable"
+        date visit_date
+        time visit_time "nullable local India time"
+        string store
+        string address
+        string salesperson
+        string status "pending or completed"
+        string session_mode "live or recording nullable unless completed"
+        timestamptz created_at
+    }
+    processing_jobs {
+        uuid id PK
+        uuid run_id FK,UK
+        uuid session_id FK
+        string status
+        string stage
+        int attempt
+        int max_attempts
+        uuid lease_token "nullable"
+        timestamptz lease_until "nullable"
+        timestamptz available_at
+        text error "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    ai_usage {
+        uuid id PK
+        uuid session_id FK
+        uuid run_id FK
+        string stage
+        string model_alias
+        string provider_model "nullable"
+        int input_tokens "nullable"
+        int output_tokens "nullable"
+        float cost "nullable"
+        float duration_seconds
+        int retry_count
+        string status
+        text error "nullable"
+        jsonb details
+        timestamptz created_at
+    }
+    report_exports {
+        uuid id PK
+        uuid run_id FK
+        string bucket
+        text object_path
+        string mime_type
+        timestamptz created_at
+    }
+    gateway_files {
+        uuid id PK
+        uuid run_id FK
+        text file_id
+        string status
+        timestamptz created_at
+    }
+    evidence_references {
+        uuid id PK
+        uuid run_id FK
+        uuid session_id FK
+        string finding_id "legacy logical reference"
+        string segment_id "logical reference no segment FK"
+    }

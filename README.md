@@ -1,5 +1,11 @@
 # BeatMate
 
+The management **Analytics** page provides eight commercial intelligence sections,
+shared filters, stored-report drill-down and CSV exports. Phone layouts use compact
+navigation selectors and stacked charts. Technical usage and reliability are under
+**Platform Administration → Platform Operations**. See
+[analytics implementation and validation](docs/analytics-implementation.txt).
+
 Field sales conversation intelligence, rebuilt from the supplied v8 mockup using Streamlit, FastAPI, Supabase PostgreSQL/Storage and the **LiteLLM Python SDK**.
 
 ```text

@@ -1,0 +1,15 @@
+minimum_sample: 5
+low_acceptance_percent: 35
+acceptance_decline_points: 10
+competitor_growth_points: 10
+weak_skill_score: 5
+performance_threshold: 70
+commitment_threshold: 50
+maximum_signals: 8
+competitor_aliases: {}
+skill_strong_score: 8.5
+skill_satisfactory_score: 7.5
+product_high_performing_percent: 80
+product_matrix_frequency_percent: 50
+scheme_high_influence_percent: 80
+scheme_low_influence_percent: 40

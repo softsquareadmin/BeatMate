@@ -94,6 +94,31 @@ def delete(path, params=None, **_):
 # ── GET routing ───────────────────────────────────────────────────────────────
 
 def _route_get(path, params, binary):
+    if path.startswith("/analytics/"):
+        from backend.app.repositories import analytics as analytics_repo
+        from backend.app.schemas.analytics import AnalyticsFilters
+        from backend.app.services.analytics import SECTION_TOPICS, report
+        from backend.app.services.analytics_operations import operations
+
+        with _db() as db:
+            if path == "/analytics/version":
+                return {"version": analytics_repo.version(db)}
+            query = AnalyticsFilters.model_validate({k: v for k, v in params.items() if k in AnalyticsFilters.model_fields})
+            section = path.removeprefix("/analytics/")
+            if section == "filters":
+                return analytics_repo.options(db, query)
+            if section == "operations":
+                return operations(db, query)
+            if section == "sessions":
+                return analytics_repo.sessions(db, query, max(1, int(params.get("page", 1))), 25)
+            if section.startswith("details/"):
+                topic = section.split("/", 1)[1]
+                if topic not in analytics_repo.TOPICS:
+                    raise AppError("Unknown analytics topic", 404)
+                return analytics_repo.details(db, query, topic, max(1, int(params.get("page", 1))), 25)
+            if section not in SECTION_TOPICS:
+                raise AppError("Unknown analytics section", 404)
+            return report(db, query, section).model_dump(mode="json")
     if path == "/visits":
         return _list_visits(params)
     if path == "/sessions":
@@ -574,217 +599,15 @@ def _get_usage_summary(params):
 # ── Dashboard ─────────────────────────────────────────────────────────────────
 
 def _get_dashboard(params):
-    days = int(params.get("days", 365))
-    salesperson_filter = params.get("salesperson")  # comma-separated names or None
-
+    """Deprecated dashboard route, backed by the shared corrected metrics."""
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+    from backend.app.schemas.analytics import AnalyticsFilters
+    from backend.app.services.analytics import report
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    query = AnalyticsFilters(start=today-timedelta(days=max(1, min(1095, int(params.get("days", 30))))-1), end=today)
     with _db() as db:
-        org = organization_id()
-
-        from sqlalchemy import and_, text
-
-        # All unique salespersons in this org (for the filter list)
-        all_persons = [
-            r[0] for r in db.execute(
-                select(Conversation.salesperson)
-                .where(Conversation.organization_id == org, Conversation.is_test.is_(False))
-                .distinct()
-                .order_by(Conversation.salesperson)
-            ).all()
-            if r[0]
-        ]
-
-        latest_run_sq = (
-            select(
-                AnalysisRun.session_id,
-                AnalysisRun.id.label("run_id"),
-                func.max(AnalysisRun.completed_at).label("max_completed_at"),
-            )
-            .where(AnalysisRun.status == "completed")
-            .group_by(AnalysisRun.session_id, AnalysisRun.id)
-            .subquery()
-        )
-
-        base_q = (
-            select(
-                Conversation.id.label("session_id"),
-                Conversation.salesperson,
-                Conversation.territory,
-                cast(Conversation.recording_date, Date).label("rec_date"),
-                AnalysisRun.id.label("run_id"),
-                AnalysisRun.overall_score,
-                AnalysisRun.visit_outcome,
-                AnalysisRun.products_discussed_count,
-                AnalysisRun.products_accepted_count,
-                AudioFile.duration_seconds,
-            )
-            .join(AudioFile, AudioFile.session_id == Conversation.id)
-            .join(latest_run_sq, latest_run_sq.c.session_id == Conversation.id)
-            .join(
-                AnalysisRun,
-                and_(
-                    AnalysisRun.session_id == Conversation.id,
-                    AnalysisRun.completed_at == latest_run_sq.c.max_completed_at,
-                    AnalysisRun.status == "completed",
-                ),
-            )
-            .where(
-                Conversation.organization_id == org,
-                Conversation.is_test.is_(False),
-                Conversation.recording_date >= func.now() - text(f"INTERVAL '{int(days)} days'"),
-            )
-        )
-        if salesperson_filter:
-            names = [s.strip() for s in salesperson_filter.split(",") if s.strip()]
-            if names:
-                from sqlalchemy import tuple_
-                base_q = base_q.where(Conversation.salesperson.in_(names))
-
-        rows = db.execute(base_q.order_by(Conversation.recording_date.desc())).mappings().all()
-        sessions = [dict(r) for r in rows]
-
-        # Criterion scores per run
-        run_ids = [r["run_id"] for r in sessions]
-        criterion_rows: list[dict] = []
-        if run_ids:
-            crit_data = db.execute(
-                select(
-                    EvaluationRow.run_id,
-                    EvaluationRow.criterion_id,
-                    EvaluationRow.score,
-                    EvaluationRow.weight,
-                    EvaluationRow.applicability,
-                )
-                .where(
-                    EvaluationRow.run_id.in_(run_ids),
-                    EvaluationRow.applicability == "applicable",
-                )
-            ).mappings().all()
-            # Filter null scores at Python level to avoid SQLAlchemy version quirks
-            criterion_rows = [dict(r) for r in crit_data if r["score"] is not None]
-
-    # Map run_id -> salesperson
-    run_to_person = {r["run_id"]: (r["salesperson"] or "Unknown") for r in sessions}
-
-    # ── Criterion breakdown: avg per (salesperson, criterion_id) ─────────────
-    crit_by_person: dict = {}
-    for cr in criterion_rows:
-        person = run_to_person.get(cr["run_id"], "Unknown")
-        cid = cr["criterion_id"]
-        key = (person, cid)
-        if key not in crit_by_person:
-            crit_by_person[key] = []
-        crit_by_person[key].append(cr["score"])
-
-    # Collect all criterion ids (preserve order from first occurrence)
-    seen_crit: list = []
-    for cr in criterion_rows:
-        if cr["criterion_id"] not in seen_crit:
-            seen_crit.append(cr["criterion_id"])
-
-    criterion_heatmap: dict = {}
-    for (person, cid), scores_list in crit_by_person.items():
-        if person not in criterion_heatmap:
-            criterion_heatmap[person] = {}
-        criterion_heatmap[person][cid] = round(sum(scores_list) / len(scores_list), 1)
-
-    # ── Overall KPIs ──────────────────────────────────────────────────────────
-    scores = [r["overall_score"] for r in sessions if r["overall_score"] is not None]
-    total = len(sessions)
-    avg_score = round(sum(scores) / len(scores), 1) if scores else None
-
-    total_discussed = sum(r["products_discussed_count"] or 0 for r in sessions)
-    total_accepted = sum(r["products_accepted_count"] or 0 for r in sessions)
-    acceptance_rate = round(total_accepted / total_discussed * 100) if total_discussed else 0
-
-    outcome_counts: dict = {}
-    for r in sessions:
-        o = r["visit_outcome"] or "unknown"
-        outcome_counts[o] = outcome_counts.get(o, 0) + 1
-
-    # ── Per-salesperson aggregation ───────────────────────────────────────────
-    by_person: dict = {}
-    for r in sessions:
-        name = r["salesperson"] or "Unknown"
-        if name not in by_person:
-            by_person[name] = {
-                "salesperson": name,
-                "sessions": 0,
-                "scores": [],
-                "outcomes": {},
-                "products_discussed": 0,
-                "products_accepted": 0,
-                "duration_seconds": 0.0,
-            }
-        p = by_person[name]
-        p["sessions"] += 1
-        if r["overall_score"] is not None:
-            p["scores"].append(r["overall_score"])
-        o = r["visit_outcome"] or "unknown"
-        p["outcomes"][o] = p["outcomes"].get(o, 0) + 1
-        p["products_discussed"] += r["products_discussed_count"] or 0
-        p["products_accepted"] += r["products_accepted_count"] or 0
-        p["duration_seconds"] += r["duration_seconds"] or 0.0
-
-    leaderboard = []
-    for name, p in by_person.items():
-        avg = round(sum(p["scores"]) / len(p["scores"]), 1) if p["scores"] else None
-        disc = p["products_discussed"]
-        acc = p["products_accepted"]
-        leaderboard.append({
-            "salesperson": name,
-            "sessions": p["sessions"],
-            "avg_score": avg,
-            "positive_outcomes": p["outcomes"].get("positive_outcome", 0),
-            "negative_outcomes": p["outcomes"].get("negative_outcome", 0),
-            "neutral_outcomes": p["outcomes"].get("neutral_outcome", 0),
-            "products_discussed": disc,
-            "products_accepted": acc,
-            "acceptance_rate": round(acc / disc * 100) if disc else 0,
-            "avg_duration_min": round(p["duration_seconds"] / 60 / p["sessions"], 1) if p["sessions"] else 0.0,
-            "criterion_scores": criterion_heatmap.get(name, {}),
-        })
-    leaderboard.sort(key=lambda x: (x["avg_score"] is None, -(x["avg_score"] or 0)))
-
-    # ── Daily trend ───────────────────────────────────────────────────────────
-    daily: dict = {}
-    for r in sessions:
-        d = str(r["rec_date"])[:10]
-        if d not in daily:
-            daily[d] = {"date": d, "sessions": 0, "scores": []}
-        daily[d]["sessions"] += 1
-        if r["overall_score"] is not None:
-            daily[d]["scores"].append(r["overall_score"])
-
-    trend = sorted(
-        [
-            {
-                "date": d,
-                "sessions": v["sessions"],
-                "avg_score": round(sum(v["scores"]) / len(v["scores"]), 1) if v["scores"] else None,
-            }
-            for d, v in daily.items()
-        ],
-        key=lambda x: x["date"],
-    )
-
-    top = leaderboard[0]["salesperson"] if leaderboard else None
-    positive = outcome_counts.get("positive_outcome", 0)
-    positive_rate = round(positive / total * 100) if total else 0
-
-    return {
-        "total_sessions": total,
-        "avg_score": avg_score,
-        "top_performer": top,
-        "positive_rate": positive_rate,
-        "acceptance_rate": acceptance_rate,
-        "total_discussed": total_discussed,
-        "total_accepted": total_accepted,
-        "outcome_distribution": outcome_counts,
-        "leaderboard": leaderboard,
-        "trend": trend,
-        "criterion_ids": seen_crit,
-        "salespersons": all_persons,
-    }
+        return report(db, query, "overview").model_dump(mode="json")
 
 
 # ── Platform ──────────────────────────────────────────────────────────────────

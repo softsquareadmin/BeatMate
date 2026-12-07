@@ -1,0 +1,466 @@
+BeatMate database and dashboard design brief
+Prepared from the repository on 7 December 2026
+
+PURPOSE AND REQUEST FOR THE EXTERNAL AI
+
+You already understand BeatMate's basic purpose: field sales conversation intelligence.
+Use the data inventory below to propose dashboard designs for sales managers and
+business owners. Show what we can learn from recorded conversations, where a
+manager should act, and how they can drill into an individual session/report.
+
+Please provide:
+1. A recommended dashboard layout with sections, KPI cards, charts and tables.
+2. For each widget: business question, exact source fields, calculation,
+   denominator, filters, drill-down and empty/unknown-data behavior.
+3. A prioritized first release using existing data, followed by enhancements
+   that need new aggregation work or new data capture.
+4. Suggested date, salesperson, store, territory, product, configuration and
+   outcome filters; explain which filters apply to each widget.
+5. Two or three layout options with reasons, then one recommended design.
+
+Use the stored data described here. Identify proposed new fields explicitly.
+Keep AI observations, retailer statements, recommendations and actual business
+transactions distinguishable. Do not invent revenue, order fulfillment or task
+completion data. There is no need to call an AI model again to aggregate stored
+structured findings; text theme clustering would be a separate enhancement.
+
+SCOPE
+
+This describes the implemented repository schema and write paths, not a live
+database audit or proof that any particular table is populated. Existing database
+installations need the committed migrations to contain the newest fields.
+The companion dashboard-data-model.mmd contains the full physical relationship
+diagram. database/schema.sql contains exact SQL types, constraints and indexes.
+
+1. STORAGE AND DATA FLOW
+
+Database: Supabase PostgreSQL, with relational columns plus JSONB documents.
+Private object storage: original recordings in recordings, generated report
+files in report-exports. Database rows contain file metadata and paths; audio
+binaries are not stored in PostgreSQL. Playback uses temporary signed URLs.
+
+Capture flow:
+Recording + visit metadata -> sessions + audio_files
+  -> analysis_runs + frozen configuration/knowledge/settings/policy snapshots
+  -> processing_jobs
+  -> audio understanding -> conversation_evidence + speakers + transcript_segments
+  -> business analysis -> analysis_results.response + evaluation_results
+  -> deterministic summary columns on analysis_runs
+  -> report presentation and optional report_exports.
+AI call usage is written to ai_usage. Reanalysis creates a new analysis run and
+can reuse the existing conversation evidence.
+
+One session is one uploaded conversation, not necessarily one scheduled visit.
+One session can have many analysis runs; each run can have one result document.
+The JSONB result contains arrays of business records, not separate SQL product
+outcome, competitor, opportunity or action tables.
+
+2. RELATIONSHIP OVERVIEW
+
+organizations
+  +-- sessions
+  |     +-- audio_files (zero or one)
+  |     +-- conversation_evidence (zero or one)
+  |     +-- speakers (many)
+  |     +-- transcript_segments (many)
+  |     +-- analysis_runs (many; history is preserved)
+  |           +-- analysis_results (zero or one JSONB document)
+  |           +-- evaluation_results (many)
+  |           +-- processing_jobs (zero or one)
+  |           +-- ai_usage (many)
+  |           +-- report_exports (many)
+  |           +-- gateway_files (many; provider-file cleanup)
+  |           +-- evidence_references (legacy/compatibility records)
+  +-- configurations -> configuration_versions (many immutable versions)
+  +-- products (own-product knowledge catalogue)
+  +-- schemes (approved promotions catalogue)
+  +-- platform_settings (zero or one)
+  +-- scheduled_visits (many; independent of sessions)
+
+analysis_runs.configuration_id references configurations.
+analysis_runs.evidence_id optionally references conversation_evidence.
+scheduled_visits.configuration_id optionally references configurations.
+configuration_version is a version number on a run, not its own SQL foreign key
+to configuration_versions. Historical analysis uses the frozen run snapshots.
+
+3. DATA WE CAPTURE DIRECTLY
+
+Session metadata: sessions
+- id, organization_id: recording identity and organization scope.
+- name: session title.
+- salesperson, store, address: text labels; there are no salesperson/store
+  master tables, stable salesperson/store IDs, or store coordinates.
+- language: declared recording language; actual detected languages are separate.
+- conversation_type, territory: text dimensions; territory can be blank.
+- recording_date: business recording timestamp, distinct from upload time.
+- created_at: session creation/upload timestamp.
+- is_test: draft/test recordings; exclude from normal business dashboards.
+- status: upload/processing lifecycle, e.g. uploading, queued, extracting,
+  validating_evidence, analyzing, calculating_scores, preparing_report,
+  completed, failed; deletion/retry states may also occur.
+- consent, consent_recorded_at: stored consent metadata. Current upload flow
+  defaults consent to false; a timestamp alone does not mean consent was given.
+- idempotency_key, request_fingerprint: duplicate-request protection metadata.
+
+Audio metadata: audio_files
+- id, session_id (unique): at most one original recording row per session.
+- bucket, object_path, original_filename, mime_type.
+- size_bytes, duration_seconds, checksum.
+Can support recording minutes, average duration, upload size, playback drill-down.
+
+Scheduled visits: scheduled_visits
+- id, organization_id, visit_date, visit_time (optional local India clock time).
+- store, address, salesperson (legacy schedule label).
+- configuration_id (optional), created_at.
+- status: pending | completed.
+- session_mode: live | recording; mandatory when completed, otherwise nullable.
+Visit status is manually controlled and never automatically updated by upload or
+analysis. There is no session_id on this table and no scheduled_visit_id on
+sessions. Do not claim scheduled-to-recorded coverage or missed-recording rates
+without adding a reliable link. Live-session functionality remains a placeholder;
+the live schedule badge is not evidence that live recording is implemented.
+The current UI uses DISPLAY_NAME when opening a visit, rather than the schedule's
+legacy salesperson label, so schedule-based rep attribution needs review.
+
+4. CONVERSATION EVIDENCE EXTRACTED BY AI
+
+conversation_evidence.package JSONB:
+- detected_languages[]: languages found in the recording.
+- audio_quality_observations[]: free-text quality notes.
+- speakers[]: speaker_id, identified_role, role_identification_basis,
+  attribution_status (identified | uncertain | unknown).
+- segments[]: segment_id, speaker_id, start_seconds, end_seconds,
+  original_text, translated_text, detected_language, uncertainty_notes.
+- observations[]: description, segment_ids[], kind (overlap | interruption |
+  pause | clarity | unclear_speech | factual_evidence).
+- complete, coverage_end_seconds, limitations[].
+
+Evidence also has id, session_id (unique), input_snapshot, model_alias,
+provider_model (nullable), prompt_version, schema_version and created_at.
+Speakers and segments are additionally projected into speakers.data and
+transcript_segments.data. Treat these as alternate storage of the same evidence,
+not additional conversations. Timestamps are approximate AI extraction.
+
+Possible uses: transcript/audio drill-down, language mix, quality flags and
+uncertain role attribution. Talk-time or interruption metrics would need defined
+aggregation and overlap handling; they are not persisted ready-made KPIs.
+There is no structured sentiment score or numeric confidence/probability field.
+Current business findings do not carry transcript segment citations.
+
+5. BUSINESS INTELLIGENCE STORED PER ANALYSIS RUN
+
+All paths in this section are relative to analysis_results.response JSONB.
+Current business result schema_version is "2.0". Older rows can have the legacy
+findings/evaluations/limitations structure instead; branch by stored version.
+
+visit_summary
+- outcome: verbal_order_commitment | partial_commitment | deferred | rejected |
+  no_order_discussed | unknown.
+- summary: narrative; key_wins[]; concerns[].
+Supports outcome mix and verbal commitment trends. A verbal commitment is not
+an ERP-confirmed sale or fulfilled order.
+
+products[]
+- product_id: local identifier within this result document.
+- catalogue_product_id: optional link to a product from the frozen catalogue.
+- product_name, brand (optional), pack_size (optional).
+- outcome: accepted | rejected | deferred | discussed_only | unknown.
+- order_status: verbal_commitment | placed | fulfilled | invoiced |
+  not_committed | unknown. These remain conversation-derived statuses.
+- purchase_driver: regular_demand | scheme | price | margin | quality |
+  customer_demand | mixed | unknown.
+- reason (optional), order_details (optional text), purchase_barriers[].
+- commercial_details: reported_price (optional nonnegative number), price_type,
+  currency, pricing_unit (each nullable).
+- price_type values: retailer_purchase_price | mrp | consumer_price |
+  wholesale_price | other | unknown.
+Supports product/brand/pack discussion frequency, acceptance mix, buying drivers,
+barriers and reported price views. Quantities and units can appear in free-text
+order_details; there is no normalized quantity or line-total/revenue field.
+
+sales_opportunities[]
+- opportunity_id, product_ids[].
+- type: upsell | cross_sell | missed_upsell | missed_cross_sell.
+- status: successful | attempted | declined | deferred | recommended.
+- finding_type: observed | recommendation.
+- description.
+Supports observed attempts/results and a separate recommended-opportunity view.
+No opportunity amount, pipeline stage history or independently verified close.
+
+schemes[]
+- scheme_id: local result identifier; catalogue_scheme_id: optional catalogue link.
+- product_ids[], scheme_name.
+- scheme_type: free_product | bundle | percentage_discount | fixed_discount |
+  quantity_promotion | cashback | other | unknown.
+- communicated_terms, approved_terms (optional), promotional_benefit (optional).
+- accuracy: matched | mismatch | not_assessable.
+- eligibility_status: eligible | ineligible | unknown | not_assessable.
+- purchase_influence: scheme_driven_conversion | scheme_driven_upsell |
+  regular_purchase | no_influence_established | rejected | unknown.
+- retailer_response (optional).
+Supports communication frequency, approved-term accuracy and observed influence.
+Influence is extracted from conversation; it is not a causal campaign lift study.
+
+missed_schemes[]
+- missed_scheme_id, catalogue_scheme_id (required), product_ids[].
+- eligibility_status: eligible; reason.
+Contains applicable eligible schemes missed during the conversation. Unknown
+eligibility must not be interpreted as a clean negative or a missed opportunity.
+
+retailer_insights[]
+- insight_id, category, title, description, related_product_ids[].
+- category: profitability | price_sensitivity | promotional_influence |
+  customer_demand | inventory | supply | credit_payment | brand_preference |
+  switching_condition | other.
+- finding_type: retailer_statement | observation | inference.
+Supports concern categories, buying drivers, switching conditions and qualitative
+store profiles. These are observations from recorded visits, not stock ledgers,
+credit balances or measured market demand. Free-text themes need normalization
+before reliable cross-session counting beyond the stored categories.
+
+competitors[]
+- competitor_id, competitor_name (optional), product_name (optional),
+  pack_size (optional), own_product_id (optional local product link).
+- identification_status: identified | uncertain.
+- commercial_details: reported_price, price_type, currency, pricing_unit,
+  reported_margin (text), promotions (text); nullable values allowed.
+- preference_reasons[].
+- information_source: retailer_reported | salesperson_reported | observed | unknown.
+Supports competitor mentions, reasons for preference and reported offers/prices.
+There is no competitor master catalogue or actual market-share denominator.
+Only compare prices with matching product meaning, pack, currency, price type
+and unit; a shared container name does not establish equal contents. The
+existing report builder already implements conservative comparison rules.
+
+competitive_objections[]
+- objection_id, competitor_id (optional), product_id (optional).
+- objection, salesperson_response (optional).
+- resolution: resolved | partially_resolved | unresolved | unknown.
+- recommended_response (optional).
+Supports objection workload, resolution mix and coaching drill-down.
+
+coaching.strengths[] and coaching.improvements[]
+- coaching_id, criterion_id (optional), title, description,
+  recommended_approach (optional), suggested_response (optional).
+Supports coaching feed, skill gaps and suggested responses. There is no coaching
+assignment/completion history or structured coaching severity field.
+
+action_items[]
+- action_id; type: commitment | unresolved | recommended_follow_up |
+  next_visit_opportunity.
+- title, description, owner (optional text), due_date (optional date),
+  related_product_ids[].
+Supports extracted commitments, follow-up priorities and dated suggestions.
+There is no completion status, completion timestamp or user/employee foreign key.
+A past due_date means an extracted action's date has passed; it does not prove
+that the action remains undone. The current report presentation exposes some
+actions as overview priorities; the raw JSON contains the full action list.
+
+evaluations[] (also stored in evaluation_results)
+- criterion_id, applicability (applicable | not_applicable | not_assessable),
+  score (0-10 or null), justification.
+- evaluation_results adds run_id, stored weight and a JSONB data copy.
+Rubrics/names are in the run's config_snapshot.criteria[]. Typical skill areas
+include needs discovery, product knowledge, scheme explanation, value and
+profitability, objection handling, upselling/cross-selling, closing and
+relationship building. Criteria are configurable; do not hardcode this list.
+
+coverage
+- visit_summary, products, sales_opportunities, schemes, missed_schemes,
+  retailer_insights, competitors, competitive_objections, coaching, action_items.
+- Each is assessed | discussed | not_discussed | unknown | not_applicable |
+  not_assessable.
+limitations[]: free-text caveats affecting the analysis.
+Use coverage to distinguish a valid zero from unknown or unassessable data.
+
+6. RUN SUMMARIES, CONFIGURATION AND BUSINESS KNOWLEDGE
+
+analysis_runs relational fields
+- id, session_id, configuration_id, configuration_version (nullable).
+- status, error (nullable), created_at, completed_at (nullable).
+- overall_score (nullable, calculated 0-100).
+- visit_outcome, products_discussed_count, products_accepted_count (nullable).
+- evidence_id (nullable), model_alias, provider_model (nullable), prompt_version.
+- analysis_schema_version, analysis_policy_version, presentation_policy_version
+  (nullable for older data).
+- config_snapshot, knowledge_snapshot, settings_snapshot, supplementary_data,
+  prompt_snapshot, analysis_policy_snapshot (JSONB; last is nullable).
+The summary columns duplicate selected deterministic metrics from the result
+for easier aggregation; do not count them as separate findings.
+
+Configuration storage
+- configurations: id, organization_id, name, definition JSONB, revision,
+  published_version, updated_at.
+- configuration_versions: id, configuration_id, version, definition JSONB,
+  published_at; unique configuration_id/version; published versions immutable.
+- definition: name, description, type, objective, roles[] (id/name/rule),
+  modules/topics, criteria[] (id/name/weight/rule/rubric) and categories[].
+- Backend policy in config/analysis.yaml controls analysis scope/categories;
+  each run freezes that policy. Rubrics use five bands over scores 0-10.
+
+Business knowledge storage
+- organizations: id, profile JSONB, updated_at. Profile fields: name, industry,
+  business_type, aliases[], context, report_language.
+- products: id, organization_id, name, data JSONB. Data: name, brand, sku,
+  aliases[], packs[], benefits. This is own-product reference knowledge, separate
+  from products[] extracted inside an analysis result.
+- schemes: id, organization_id, name, data JSONB. Data: name, product (text),
+  scheme_type, terms, start_date, end_date, territory, eligibility.
+  The catalogue's product field is text, not a product foreign key.
+- knowledge_snapshot: company, products[], schemes[], as_of, territory,
+  scheme_scope_note. Includes catalogue IDs. Schemes are filtered by recording
+  business date and territory; territory-specific schemes are excluded when
+  territory is unknown. Use this snapshot for historical eligibility/accuracy.
+- platform_settings: organization_id (primary key), settings JSONB: audio_model,
+  reasoning_model, max_retries, retention_days.
+
+7. OPERATIONAL AND SUPPORTING TABLES
+
+ai_usage
+- id, session_id, run_id, stage, model_alias, provider_model (nullable).
+- input_tokens, output_tokens, cost (nullable); duration_seconds, retry_count,
+  status, error (nullable), details JSONB, created_at.
+Supports AI processing time, stage reliability, retries, token use and cost.
+Missing cost/tokens are unavailable, not zero. Estimated costs must retain their
+estimate label from usage details. AI call durations differ from end-to-end
+latency (completed_at minus created_at) and audio recording duration.
+
+processing_jobs
+- id, run_id (unique), session_id, status, stage, attempt, max_attempts,
+  lease_token, lease_until, available_at, error, created_at, updated_at.
+Supports current backlog/stage/failure/retry monitoring. This row is mutable;
+it is not an append-only history of every stage transition or queue wait.
+
+report_exports
+- id, run_id, bucket, object_path, mime_type, created_at.
+Stores file references for generated exports; not a complete download audit.
+
+gateway_files
+- id, run_id, file_id, status, created_at.
+Historical table name retained for temporary provider-file cleanup tracking;
+there is no separate gateway product/database required by this table.
+
+evidence_references
+- id, run_id, session_id, finding_id, segment_id.
+Compatibility table. Current business-analysis persistence does not populate
+finding citations. finding_id and segment_id are text without SQL foreign keys.
+transcript_segments.speaker_id is also a logical within-session link rather
+than a SQL foreign key to speakers; resolve on session_id plus speaker_id.
+
+8. DASHBOARD POSSIBILITIES AND DATA READINESS
+
+Area                       What can be displayed                 Preparation
+-------------------------  ------------------------------------  -----------------------
+Recorded activity          Sessions, recording minutes, trends    SQL aggregation
+Salesperson performance    Score trends, criterion heatmap        SQL aggregation
+Conversation outcomes      Commitment/deferred/rejected mix       SQL aggregation
+Product acceptance         Accepted/discussed counts and rate     SQL + coverage handling
+Product/brand insights     Product/pack outcomes and barriers     Expand result JSON arrays
+Schemes and offers         Accuracy, influence, missed schemes    Expand JSON + snapshots
+Retailer concerns          Category distribution, store feed      Expand result JSON arrays
+Competitor intelligence    Mentions, reported offers, objections  Expand JSON + label cleanup
+Coaching                   Weak skills, strengths, suggestions    Scores + JSON + rubrics
+Follow-up feed             Commitments, owners, extracted dates   Expand JSON; no task status
+Schedule overview          Planned/completed/live/recording mix   Separate schedule query
+Processing operations      Backlog, failures, retries, latency    Jobs + runs + usage
+AI usage                   Tokens, costs, model/stage breakdown   Usage + availability labels
+Conversation quality       Languages, uncertainty, quality notes  Evidence JSON; some text
+
+The current dashboard implementation already attempts session totals, average
+score, top performer, outcome distribution, acceptance rate, daily score trend,
+criterion heatmap and salesperson leaderboard with date/person filters.
+Other views above are design opportunities supported by stored data; they are
+not all currently implemented dashboard widgets or service response fields.
+
+9. METRIC DEFINITIONS AND AGGREGATION RULES
+
+Default business grain: one selected completed analysis run per non-test session,
+scoped to the organization. Select latest completed_at, then created_at/id as
+deterministic tie-breakers. If the newest attempt failed but an older completed
+run is used, label it as the latest successful analysis. Show processing/failure
+totals separately rather than hiding them in the completed-session count.
+
+Do not join raw usage rows, evaluation rows and JSON product arrays together
+before aggregation: multiple one-to-many joins multiply counts. Aggregate each
+source at session/run grain first. Count local JSON identifiers together with
+run_id; product_id/competitor_id/etc. are not globally unique catalogue IDs.
+Aggregate products by matched frozen catalogue ID when available; otherwise
+use a documented name/brand/pack normalization with an unmatched bucket.
+
+Suggested calculations:
+- Analyzed sessions = count of distinct sessions with a selected completed run.
+- Recording minutes = sum original duration_seconds / 60, once per session.
+- Overall score = 10 * sum(criterion score * weight) / sum(applicable weights).
+  Criterion scores are 0-10, so overall score is 0-100. Exclude not_applicable
+  and not_assessable criteria. No applicable weight gives null, not zero.
+- Average overall score = average of available selected-run overall scores;
+  show the scored-session count. Compare compatible rubric/config versions.
+- Product acceptance rate = 100 * sum(accepted counts) / sum(discussed counts)
+  for product-assessable sessions. Discussed counts include every canonical
+  product/pack record, including outcome unknown; explain this denominator.
+  This is acceptance among product mentions, not sales conversion or SKU units.
+- Verbal commitment rate (suggestion) = 100 * count(verbal_order_commitment) /
+  count(known visit outcomes). Show unknown count separately. If partial
+  commitments are included, give the broader measure a clear name.
+- Scheme accuracy = 100 * matched eligible schemes / eligible schemes with
+  accuracy in {matched, mismatch}. This matches the report metric. Exclude
+  not_assessable and unknown eligibility; show their counts separately.
+- Scheme-influenced mentions = count of scheme records with influence
+  scheme_driven_conversion or scheme_driven_upsell. Multiple schemes can occur
+  in one session; a visit-level rate instead needs distinct session counting.
+- Schedule completion = completed scheduled rows / all scheduled rows in the
+  date scope; manual schedule status, independent of analyzed-session totals.
+
+Use null/unavailable when a rate denominator is zero. Retain unknown,
+not_discussed, not_applicable and not_assessable as distinct states. An empty
+array alone does not establish that the topic was assessable and absent.
+Use recording_date for sales/business trends; created_at for upload trends and
+run timestamps for processing trends. Convert timestamp dates to Asia/Kolkata
+explicitly. scheduled_visits.visit_time is a timezone-free local clock value.
+
+Names for salesperson/store/territory are text, so spelling changes can split
+groups. Address is not latitude/longitude. Retention can delete old sessions
+and their reports/evidence/usage, so retained data is not lifetime history.
+
+10. EXISTING DASHBOARD ISSUES TO ACCOUNT FOR IN A REDESIGN
+
+These are code findings; no production data was inspected and no application
+logic was changed for this brief.
+- Overall score is calculated on 0-100, but the current dashboard prints /10
+  and uses 5/7 color thresholds. A redesign must use consistent units.
+- Positive/negative/neutral KPI code looks for positive_outcome,
+  negative_outcome and neutral_outcome. Current V2 analysis stores the six
+  visit_summary.outcome values listed above. Define an explicit business
+  mapping or show the exact outcomes; do not copy those older KPI formulas.
+- The current latest-run subquery groups by both session_id and run_id.
+  It does not reliably select just one latest completed run per session and
+  can duplicate reanalyzed sessions. Use deterministic ranking per session.
+- Some current aggregate code treats missing counts as zero and empty rate
+  denominators as 0%. The new design should preserve data availability.
+
+11. DATA THAT WOULD REQUIRE ADDITIONAL CAPTURE OR INTEGRATIONS
+
+Actual revenue, booked order value, normalized quantities, invoices, payments,
+fulfilled sales, returns, stock-on-hand, sales targets/quotas, geographic route
+tracking, stable store/employee master records, action completion, visit-to-
+recording linkage and live-session analytics are not reliable structured
+datasets in the current model. A product order_status extracted from speech
+does not substitute for an ERP/CRM transaction integration.
+
+12. IMPLEMENTATION REFERENCES FOR OPTIONAL DEEPER CONTEXT
+
+database/schema.sql and database/updates/: SQL schema and additive updates.
+backend/app/models/entities.py: 20 persisted SQL tables.
+backend/app/schemas/business_analysis.py: full current JSON business contract.
+backend/app/schemas/evidence.py: transcript/speaker/evidence contract.
+backend/app/schemas/knowledge.py: company/product/scheme knowledge fields.
+backend/app/schemas/configuration.py: configuration/rubric/platform fields.
+backend/app/services/business_report.py: deterministic report metrics.
+backend/app/ai/validation/results.py: weighted overall-score calculation.
+backend/app/ai/orchestration/pipeline.py: evidence/result/usage persistence.
+frontend/services/api.py: current direct database service and dashboard query.
+frontend/views/dashboard.py: current dashboard presentation.
+docs/home-visits.md: independent schedule lifecycle.
+
+This brief and its diagram contain schema descriptions only, with no credentials,
+database connection strings, real retailer data, transcripts or recordings.

@@ -1,4 +1,4 @@
-streamlit>=1.45.1
+streamlit>=1.55.0,<1.56
 SQLAlchemy>=2.0.41
 psycopg[binary]>=3.2.10
 pydantic>=2.12.0
@@ -11,3 +11,7 @@ PyYAML>=6.0.0
 litellm>=1.111.1
 pytest>=8.3.0
 pytest-cov>=6.1.0
+plotly>=6.0
+fastapi>=0.115
+uvicorn>=0.34
+python-multipart>=0.0.20

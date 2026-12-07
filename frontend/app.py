@@ -10,7 +10,8 @@ import streamlit as st
 
 from frontend.components.design import apply_theme, hint, masthead, notify, title
 from frontend.services.api import APIError
-from frontend.views import configurations, dashboard, home, knowledge, live, platform, recent, upload, usage
+from frontend.views import configurations, home, knowledge, live, platform, recent, upload, usage
+from frontend.views import analytics_dashboard as dashboard
 
 st.set_page_config(
     page_title="BeatMate · Field sales intelligence",
@@ -82,7 +83,7 @@ try:
         platform.render()
     elif page == "Recent Sessions":
         recent.render()
-    elif page == "Dashboards":
+    elif page in {"Analytics", "Dashboards"}:
         dashboard.render()
     elif page == "Usage":
         usage.render()

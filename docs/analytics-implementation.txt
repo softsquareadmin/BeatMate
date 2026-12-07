@@ -1,0 +1,381 @@
+BeatMate analytics implementation
+
+Access
+
+Open Analytics in the existing Admin navigation. Overview loads first. Desktop
+uses eight native, lazily loaded section tabs; phones can scroll the tab strip. Home remains
+the sales representative's separate daily view. Platform Administration has an
+Administration area selector containing Platform Operations.
+
+Install the updated requirements.txt and restart Streamlit (1.55 is required for
+stateful native tabs and their direct navigation actions). The optional HTTP
+surface starts with:
+  python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+Streamlit continues to work through the existing direct backend service adapter;
+it does not require an additional API process.
+
+Implemented commercial sections
+
+Overview: four KPIs (conversations, purchase commitment, product acceptance and
+sales effectiveness), the top three market signals, a product opportunity matrix,
+the top five retailer concern categories, a compact product/competitor threat
+matrix and a compatible team skill profile. Visualization cards form an aligned
+two-by-two desktop grid and stack on phones. Overview contains no data tables,
+exports, pagination, report investigation controls or metric-definition panels;
+its subtle card actions open the corresponding specialized tab with filters
+preserved. Product point selection also applies the selected product filter.
+Discussion frequency counts distinct product-assessable conversations; low
+sample markers and skills remain grey, and KPI comparisons require minimum
+samples in both periods. The fuller existing datasets remain available to
+specialized services and views.
+
+Salesperson Performance: four KPI cards (active salespersons, conversations,
+average sales effectiveness and top eligible performer score). The compact
+two-by-two layout contains the top-five leaderboard, a single team trend, a
+clickable configured skill matrix and the top three coaching priorities.
+Leaderboard names and matrix cells open details in dialogs, including original
+assessments, justifications, recommendations and stored visit reports. The full
+leaderboard and a paginated full skill matrix remain accessible through card
+actions. Main-page raw tables, exports, searches, pagination, investigation
+controls, quadrant chart and metric-definition panels are removed.
+
+Ranking requires at least minimum_sample scored conversations per salesperson
+under compatible scoring rules; unknown names and incompatible cohorts do not
+receive ranks. Team trends aggregate by day (up to 45 days), week (up to 180
+days) or month, and require sufficient scored samples. Gaps stay unavailable.
+If multiple scoring definitions are present, overall ranking/trend is withheld
+until a compatible rubric is selected; the matrix uses the largest compatible
+cohort and discloses that choice. Criterion scores remain 0-10. Matrix colors
+use configurable skill_strong_score and skill_satisfactory_score thresholds.
+Coaching priorities use low average assessed skills and stored criterion-linked
+recommendations, with no new AI requests. Other analytics sections are unchanged.
+
+Product Intelligence: four KPIs (distinct product/pack combinations, product
+acceptance rate, explicitly verbal product purchase commitments and sufficiently
+sampled high-performing products). The compact two-by-two layout contains a
+clickable opportunity matrix, the top five product outcome distributions, a
+product-selectable barrier chart and three deterministic insights/actions.
+All five outcomes remain visible in percentages and tooltips: accepted,
+rejected, deferred, discussed only and unknown. Main-page raw tables, searches,
+pagination, exports, purchase-driver chart and investigation controls are removed.
+
+Details open in dialogs with the full product list, original findings,
+drivers, barriers, trends, competitor alternatives, scheme information,
+territory results, opportunities, conversations and stored visit reports.
+No additional model calls are made. Counts describe conversation-derived
+intelligence, not sold quantities or verified transactions.
+
+Backend product_high_performing_percent defaults to 80 and governs both high
+performance and the matrix's acceptance threshold; product_matrix_frequency_percent
+defaults to 50. Frequency is distinct conversations containing the product / all
+product-assessable conversations in the selected scope. Classification and
+recommendations require minimum_sample distinct conversations and known product
+outcomes. Unknown outcomes remain in the acceptance denominator but cannot
+establish sufficient evidence for an actionable classification by themselves.
+Barriers are counted once per category per rejected/deferred canonical product
+record. Ambiguous descriptions stay unclassified; originals remain accessible.
+The card selector defaults to All Products and changes only its barrier view.
+
+Scheme Intelligence: four KPIs for distinct discussed scheme records,
+communication accuracy, scheme-influenced purchase mentions and influence rate.
+The two-by-two summary contains the top five sufficiently sampled schemes by
+influence, a single influence trend, supported communication gaps and three
+deterministic recommendations. Raw tables, distributions, comparisons and original
+terms are confined to dialogs. All existing global filters and other tabs remain.
+
+Influence is scheme-driven conversion/upsell records divided by known-influence
+records, not every purchase following a scheme mention. Accuracy uses only
+eligible matched/mismatch records. Denominator-zero rates are unavailable, and
+percentage cards expose assessed sample sizes. Rankings, trends and recommendations
+require minimum_sample records across enough distinct conversations. Trends group
+by day/week/month and preserve unavailable periods. Unknown and not-assessable
+remain distinct from zero; unmatched schemes retain separate normalized labels.
+
+The current stored schema supports two reliable gap categories: confirmed eligible
+missed promotions, and eligible/assessable communicated-terms mismatches. The page
+does not infer absent validity dates, incorrect benefit details or unexplained
+eligibility without explicit structured evidence. Original wording, approved terms,
+retailer responses, related products, salesperson/territory comparisons, missed
+opportunities and stored report links remain available in dialogs.
+
+Scheme-level queries match both discussed and confirmed missed catalogue references
+and filter each scheme array independently, preventing other offers from the same
+conversation entering the selected scheme's measures. Missed promotion labels come
+from the run's frozen knowledge snapshot when available, rather than today's live
+catalogue. Optional scheme_gap filters select the corresponding supported records.
+No schema migration or new AI processing is required.
+
+Retailer Intelligence: four KPIs for identified store/address groups, captured
+insight records, retailer-stated switching conditions and purchase commitment rate
+among known conversation outcomes. Switching inferences are retained as findings
+but do not count as retailer-stated switching opportunities or confirmed sales.
+
+The two-by-two summary contains the top five commercial topics by distinct
+conversation count, selectable Retailer Concern Trends (top three categories by
+default), up to five retailers by conversation activity, and three deterministic
+management actions. Trends use assessable-conversation prevalence, configurable
+sample requirements and day/week/month buckets; valid zero and unavailable periods
+remain separate. Colors and line styles identify categories, not sentiment.
+
+Retailer names open individual profile dialogs with recorded address, territories,
+latest conversation, commitment history, product outcomes/drivers, commercial
+findings, competitors, promotions, agreed commitments, next-visit recommendations
+and stored report links. Source labels distinguish retailer statements, observations
+and AI-supported inferences. Commitments and recommendations remain distinct, and
+action completion is not implied. All raw directories, record pages and detailed
+exploration stay in dialogs rather than the main dashboard.
+
+Exact recorded store name/address grouping is reused; no retailer master IDs are
+currently captured. Same-name stores at different addresses remain separate and
+are disambiguated in the table. Unknown names are excluded from engaged-retailer
+counts and profiles; missing-address profiles disclose the identity limitation.
+Concern filters restrict actual insight records as well as supporting sessions.
+Promotional interest alone never produces a claimed purchase-influence signal;
+that signal requires explicit scheme-driven conversion/upsell findings. Inventory
+purchase-barrier claims require rejected/deferred product barrier findings.
+Other finalized dashboards, global navigation and AI processing remain unchanged.
+
+Competitor Intelligence: four KPIs for normalized identified brands, distinct
+conversations mentioning competitors, unresolved objection records and fully
+resolved objections / known resolution outcomes. Unknown outcomes are excluded
+from the rate; a salesperson response alone never establishes resolution.
+The main page uses a balanced 2x2 layout: top-five competitor radar, interactive
+product/competitor matrix, preference-reason bars with a brand selector and up
+to three deterministic evidence-based actions. Comparisons require sufficient
+assessed samples in both equal-length periods. Recommendations use distinct
+conversation minimums; mention counts are not market share or lost sales.
+The matrix uses local run/product links and distinct conversations, preserves
+product/pack identities, shows zero only within assessable product conversations
+and keeps unavailable cells as N/A. Its grey/amber/orange/muted-red scale encodes
+mention counts rather than inferred market strength. Cells open the matching
+brand/product profile; larger matrices scroll inside their card on mobile.
+Case/whitespace normalization and explicitly configured competitor aliases are
+used; uncertain names and unapproved spelling variants are never fuzzy-merged.
+Preference reasons count distinct conversations per conservative literal bucket,
+with original wording and source attribution retained; ambiguous/multi-category
+descriptions remain unclassified. Reported promotions are not proven influence.
+Profiles retain mention trends (sample-gated day/week/month buckets), associated
+own products, territory presence, original commercial reports, prices, margins,
+promotions, preference reasons, objections/responses/outcomes, stored response
+strategies, recommendations and supporting conversation reports. Same-visit
+switching findings explicitly disclose that there is no direct competitor link.
+Comparable reported prices reuse the existing report rules: matching product
+meaning, pack, currency, price type and pricing unit; no MRP/purchase-price mixes
+or assumed equivalent cartons. The view includes both product/pack labels,
+reported prices, own-minus-competitor difference, currency, unit, type, date and
+territory. Technical identifiers, raw tables, pagination, exports and the outcome
+donut are absent from the main page; detailed records remain inside dialogs.
+Competitor drill filters apply to the actual brand/objection records as well as
+supporting sessions. Product/competitor queries require an explicit association.
+Other finalized dashboards and global filters/navigation remain unchanged.
+No model calls, new AI stage or database migration is introduced.
+
+Territory Intelligence: four KPI cards (identified territories, analyzed
+conversations, purchase commitment rate and discussed-product acceptance) above
+a balanced 2x2 layout. The main cards are ranked territory performance, a native
+clickable product/territory acceptance heatmap, grouped regional concern bars
+and up to three evidence-based regional actions. Main-page search, exports,
+pagination, raw tables and separate investigation/definition panels are removed.
+The comparison table ranks up to five territories by commitment rate, with
+acceptance as a sample-qualified tie-breaker, and includes sales effectiveness.
+At least two identified territories with minimum conversation/outcome samples
+are required for rankings. Heatmap columns require sufficient conversations;
+each cell requires sufficient known product outcomes. Missing, all-unknown or
+thin cell outcomes show grey N/A; observed 0% acceptance remains distinct.
+Acceptance uses accepted / all discussed product records, including unknown
+outcomes, but is unavailable if no outcomes are known. Counts and known/unknown
+outcome samples are available in tooltips. Rate-based recommendations require
+complete known product outcomes and minimum samples. Mixed assessment rubrics
+withhold comparative sales effectiveness; a profile can be narrowed by rubric.
+Case and spelling variants of real territories are kept separate; no locations
+are inferred. Blank/recognized placeholder labels form one Unassigned group,
+are excluded from identified territory counts and comparisons, and remain
+accessible in profiles. A compact notice reports missing territory coverage.
+An internal territory_missing filter scopes every existing analytics/detail
+query to these placeholder labels without changing the global territory selector.
+Regional concern comparisons default to three eligible territories and allow
+up to four at once. They combine standardized retailer insight categories and
+conservative purchase-barrier categories from rejected/deferred products.
+Each conversation counts once per category even if multiple products/findings
+mention it. The denominator is conversations where BOTH products and retailer
+findings are assessable, preventing partially observed sources from being
+treated as known absences. Missing categories within this assessed sample can
+show zero prevalence. Tooltips retain counts, samples and source overlap.
+Original findings from partially assessed visits remain available in profiles.
+Actions use minimum evidence thresholds, never inferred revenue or transactions;
+promotional interest does not establish purchase influence. Unassigned visits
+do not generate regional recommendations. Territory profiles include unranked
+performance, salesperson performance, product outcomes/barriers, scheme
+effectiveness, competitor presence, opportunities, original findings, stored
+recommendations and supporting conversation reports. Detail views lazily reuse
+the existing section services; no additional AI calls or schema migration.
+Phone layouts stack cards and contain table/matrix scrolling within each card.
+Other finalized dashboards and shared filters/navigation remain unchanged.
+
+Sales Opportunities: observed opportunity outcomes, type distributions, upsell
+and cross-sell rates, recommendations and extracted actions. Action completion
+and independently confirmed transactions are not captured.
+
+Shared investigation: search/sort tables, CSV exports, paginated supporting
+records, original descriptions/justifications, filtered conversations and the
+existing stored report viewer. Adjacent row selectors provide touch-compatible
+drill-down rather than requiring precise chart clicks. All original report
+content is retrieved from storage; no reanalysis is performed by analytics.
+
+Platform Operations
+
+Separate request-date cost trends by stage/currency/cost type; model/stage token,
+cost and retry availability; reanalysis usage; completed/failed run counts;
+mean/P50/P95 latency; current backlog; recent failures and CSV exports. Period
+cost allocation per processed minute/conversation is available only when costs
+are complete and currency is recorded. Older usage rows have unspecified
+currency, so derived currency amounts remain unavailable. Missing costs and
+tokens remain blank. Reported and estimated costs stay separate.
+
+Backend and database
+
+backend/app/repositories/analytics.py contains parameterized PostgreSQL queries.
+The shared selected-run CTE ranks successful runs per session by completed_at,
+created_at and ID. Organization scope and non-test scope apply before ranking.
+Recording-date bounds use Asia/Kolkata and constrain the ranking input. One
+selected run represents each conversation. Earlier successful results remain
+usable when a newer attempt failed, with coverage disclosure.
+
+PostgreSQL groups conversation measures and expands business arrays separately.
+Python in backend/app/services/analytics.py calculates centralized rates,
+commercial groupings, compatible skill comparisons and rule-based alerts.
+Arrays are never multiplied through a shared one-to-many join. Streamlit
+receives chart-ready aggregates, not the complete analysis response or any
+transcript. Detail retrieval is explicit and paginated at 25 records.
+
+For the current implementation, topic-level grouping happens in the backend
+Python service after date-filtered PostgreSQL JSONB expansion. Large-volume
+performance has not been benchmarked; SQL topic preaggregation is the next
+optimization if measured volumes require it. No materialized views or separate
+analytics infrastructure have been added.
+
+No schema or data migration is required for correctness on the current project
+schema. Existing installations still need the previously documented V2 and
+scheduled-visit migrations. The optional additive index script is:
+  database/updates/20261207_analytics_indexes.sql
+It was not executed against a production database. It adds an index for latest
+successful runs and a date/scope index for non-test sessions. Review and apply
+through the project's existing SQL setup workflow when appropriate.
+
+Metrics
+
+Analyzed conversations: distinct selected non-test sessions.
+Overall performance: mean available 0-100 overall scores under an identical
+frozen criterion/rubric definition. Combined score is unavailable across mixed
+definitions. Select a rubric to compare a compatible cohort. Criterion scores
+are 0-10 and retain separate full-definition fingerprints.
+Purchase commitment: verbal or partial commitments / known V2-compatible outcomes.
+Product acceptance: accepted canonical records / all discussed canonical records
+in product-assessable conversations, including discussed-only/unknown outcomes.
+Scheme accuracy: eligible matched / eligible matched-or-mismatch records.
+Scheme influence: conversion-or-upsell / known-influence scheme records.
+Objection resolution: resolved / known-resolution objections.
+Upsell/cross-sell success: successful observed attempts / observed attempts with
+successful, declined or deferred outcomes; attempted-only is not a known outcome.
+Retailer concern prevalence: distinct sessions with a category / retailer-
+assessable sessions in the applicable scope.
+Competitor frequency: distinct sessions per normalized identified competitor.
+Schedule counts: separate scheduled rows in date scope; commercial filters
+never imply a session-to-scheduled-visit relationship.
+Zero denominators produce N/A. Scored samples accompany performance; rate
+contracts include numerators and denominators. Percentage deltas use points.
+
+Filtering and identity
+
+Date presets: Today, Last 7 days, Last 30 days (default), This month, Previous
+month, This quarter and Custom. Shared filters include salesperson, territory,
+store/address, configuration, product/pack, outcome and assessment rubric.
+Selections survive section navigation. Product filters restrict related product,
+scheme, competitor, retailer and opportunity records. Evaluations retain their
+conversation-level meaning and are labeled accordingly.
+
+Product keys use frozen catalogue IDs where present and otherwise normalized
+brand/name, with normalized pack text. Textually different units/packs are not
+silently equated. Store identity uses exact name/address to avoid merging shops
+with a similar name. Names do not substitute for employee or customer IDs.
+Competitors use conservative whitespace/case normalization and optional approved
+aliases in config/analytics.yaml. Broad semantic/fuzzy merging is not performed.
+Free-text reason categorization is conservative literal matching. Ambiguous
+descriptions remain unclassified and originals remain available in details.
+
+Historical compatibility and missing information
+
+Legacy findings-based rows contribute only supported conversation/score measures.
+Structured commercial arrays are read only from schema_version 2.0. Historical
+recordings are never automatically reprocessed. Coverage reports structured vs
+legacy counts, unknown outcomes and earlier-successful-run use.
+No LLM dependency is used by the analytics services. Pass 1/Pass 2, Live Session,
+Shelf Photo and the individual visit report remain unchanged.
+
+Caching and mobile layout
+
+Filter-aware Streamlit caches use organization, selected filters, section and a
+database revision fingerprint. The revision changes after run completion/status,
+insertions/deletions and schedule edits. Each section loads on selection;
+supporting records load only when explicitly enabled. Refresh clears cached data.
+The five-minute cache TTL also bounds staleness after manual database edits not
+covered by the fingerprint. No external cache service is required.
+
+White cards, navy header, orange actions, blue selections and existing typography
+are retained. KPI grids use four desktop columns, two tablet/phone columns and
+one column on very narrow phones. At 700px and below, filters and chart columns
+stack; main navigation has a native mobile selector and analytics has a scrollable
+native tab strip. Buttons have at
+least 44px height. Tables scroll inside their containers rather than expanding
+the page. All charts use responsive widths with labels and explicit values.
+
+API
+
+GET /api/analytics/version
+GET /api/analytics/filters
+GET /api/analytics/{overview|salespersons|products|schemes|retailers|competitors|territories|opportunities}
+GET /api/analytics/sessions?page=1&size=25
+GET /api/analytics/details/{topic}?page=1&size=25
+GET /api/analytics/operations
+
+The common query contract is AnalyticsFilters (start/end dates and shared
+selectors); drill-down additionally accepts competitor, criterion, scheme and
+concern. AnalyticsResponse validates commercial metrics, datasets, signals and
+coverage. SessionPage validates paginated conversation results. No endpoint
+returns audio or transcripts as part of an analytics response. The separate
+existing report/conversation endpoints remain available for explicit viewing.
+The old direct /dashboard route now delegates to corrected Overview metrics;
+its payload follows the new analytics contract.
+
+Rules and remaining data limits
+
+config/analytics.yaml defines minimum sample sizes, acceptance thresholds,
+competitor growth thresholds, weak skill thresholds, reference quadrants,
+maximum signals and approved competitor aliases. Rules cover declining/low
+product acceptance, newly observed or growing competitor visibility, weak
+skills, repeated concerns and declining scheme accuracy. Newly observed means
+absent from the previous equivalent period's retained V2 conversations, not
+newly launched in the market. Alerts contain supporting counts and drill filters.
+
+Actual revenue, normalized order quantities, targets, inventory, verified
+market share, completed tasks, route coordinates and reliable schedule-to-
+recording linkage still need additional capture or ERP/CRM integration.
+
+Validation
+
+New automated tests cover central denominators and nulls, compatible scores,
+all eight response contracts, distinct competitor/concern counts, dates,
+literal normalization, safe CSV exports, signal thresholds, lazy UI selection,
+cache reuse and no additional model calls. PostgreSQL integration tests cover
+latest-successful-run deduplication, organization and test isolation, product
+filtering, supporting pages, date/territory filtering, revision changes and
+operations queries. API validation and existing API contract tests also pass.
+
+Browser checks at 360, 390, 768 and 1440px confirmed no page-wide horizontal
+overflow and chart/card containment using explicit synthetic TEST MODE records.
+The preview is isolated from production and does not provide fallback data.
+
+The broader pre-existing tests include outdated role/navigation expectations
+and a report test expecting seven tabs while the current report has six; these
+are outside this analytics change. Production data volumes, real mobile devices
+and provider billing accuracy have not been benchmarked by these checks.

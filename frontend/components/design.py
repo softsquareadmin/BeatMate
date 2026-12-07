@@ -19,7 +19,7 @@ ADMIN_NAV = [
     "Business Knowledge",
     "Platform Administration",
     "Recent Sessions",
-    "Dashboards",
+    "Analytics",
     "Usage",
 ]
 
@@ -73,10 +73,19 @@ def masthead():
 
         nav_col, signout_col = st.columns([20, 2])
         with nav_col:
-            page = st.radio(
-                "Navigation", nav, index=default_idx, horizontal=True,
-                label_visibility="collapsed", key="navigation",
-            )
+            with st.container(key="navigation_desktop"):
+                page = st.radio(
+                    "Navigation", nav, index=default_idx, horizontal=True,
+                    label_visibility="collapsed", key="navigation",
+                )
+            # Native select is much easier to operate than eight narrow tabs on
+            # a phone. Both surfaces keep the same existing navigation state.
+            if st.session_state.get("mobile_navigation") != page:
+                st.session_state["mobile_navigation"] = page
+            with st.container(key="navigation_mobile"):
+                def mobile_navigate():
+                    st.session_state["navigation"] = st.session_state["mobile_navigation"]
+                st.selectbox("Navigate to", nav, key="mobile_navigation", on_change=mobile_navigate)
         with signout_col:
             with st.container(key="masthead_signout"):
                 if st.button("Sign out", key="signout_btn"):
