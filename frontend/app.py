@@ -10,7 +10,7 @@ import streamlit as st
 
 from frontend.components.design import apply_theme, hint, masthead, notify, title
 from frontend.services.api import APIError
-from frontend.views import configurations, home, knowledge, live, platform, recent, upload
+from frontend.views import configurations, dashboard, home, knowledge, live, platform, recent, upload, usage
 
 st.set_page_config(
     page_title="BeatMate · Field sales intelligence",
@@ -65,7 +65,10 @@ page = masthead()
 notify()
 
 try:
-    if page == "Home":
+    if page is None:
+        # No role selected yet — show the login screen via home
+        home.render()
+    elif page == "Home":
         home.render()
     elif page == "Live Session":
         live.render()
@@ -79,6 +82,10 @@ try:
         platform.render()
     elif page == "Recent Sessions":
         recent.render()
+    elif page == "Dashboards":
+        dashboard.render()
+    elif page == "Usage":
+        usage.render()
     else:
         title(
             "Live session" if page == "Live Session" else "Shelf photo",

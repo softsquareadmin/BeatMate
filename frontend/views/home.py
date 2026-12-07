@@ -7,6 +7,12 @@ from frontend.components.report_design import text
 from frontend.services import api
 from frontend.views.upload import IST, clear_upload
 
+# Demo credentials — no real auth, just for role selection
+_CREDENTIALS = {
+    "sales": {"username": "suresh", "password": "sales123", "display_name": "Suresh", "role": "sales"},
+    "admin": {"username": "admin", "password": "admin123", "display_name": "Admin", "role": "admin"},
+}
+
 
 def _icon(name):
     paths = {
@@ -22,10 +28,108 @@ def _icon(name):
         "mic": '<rect x="9" y="2" width="6" height="13" rx="3"/>'
                '<path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>',
         "upload": '<path d="M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+        "user": '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+        "shield": '<path d="M12 2l8 4v6c0 5-4 9-8 10C8 21 4 17 4 12V6z"/>',
     }
     return (f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
             f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{paths[name]}</svg>')
 
+
+# ── Login screen ──────────────────────────────────────────────────────────────
+
+def _render_login_form(role_type):
+    creds = _CREDENTIALS[role_type]
+    is_sales = role_type == "sales"
+    title = "Sales Rep Login" if is_sales else "Admin Login"
+    icon = "user" if is_sales else "shield"
+    accent = "blue" if is_sales else "navy"
+
+    _, center, _ = st.columns([1, 2, 1])
+    with center:
+        with st.container(border=True, key="login_form_card"):
+            st.markdown(
+                f'<div class="bm-login-form-header">'
+                f'<span class="bm-home-icon {accent}">{_icon(icon)}</span>'
+                f'<div><h2>{title}</h2>'
+                f'<p>Enter your credentials to continue.</p></div></div>',
+                unsafe_allow_html=True,
+            )
+            with st.form(key=f"form_{role_type}"):
+                username = st.text_input("Username", value=creds["username"])
+                password = st.text_input("Password", type="password", value=creds["password"])
+                login_col, back_col = st.columns([3, 1])
+                with login_col:
+                    submitted = st.form_submit_button(
+                        "Login", type="primary", use_container_width=True,
+                    )
+                with back_col:
+                    back = st.form_submit_button("Back", use_container_width=True)
+
+            if back:
+                st.session_state.pop("show_login", None)
+                st.rerun()
+
+            if submitted:
+                if username == creds["username"] and password == creds["password"]:
+                    st.session_state["role"] = creds["role"]
+                    st.session_state["display_name"] = creds["display_name"]
+                    st.session_state.pop("show_login", None)
+                    if role_type == "admin":
+                        st.session_state["navigation"] = "Configurations"
+                    else:
+                        st.session_state["navigation"] = "Home"
+                    st.rerun()
+                else:
+                    st.error("Incorrect username or password.")
+
+
+def _render_role_select():
+    st.markdown(
+        '<div class="bm-login-welcome">'
+        '<h1>Welcome to BeatMate</h1>'
+        '<p>Field sales conversation and shelf assistant. Select your role to continue.</p>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+    sales_col, admin_col = st.columns(2)
+
+    with sales_col:
+        with st.container(border=True, key="login_card_sales"):
+            st.markdown(
+                f'<div class="bm-login-card">'
+                f'<span class="bm-home-icon blue">{_icon("user")}</span>'
+                f'<div><h2>Sales Representative</h2>'
+                f'<p>Access your scheduled visits, start live sessions, upload recordings, and capture shelf photos.</p>'
+                f'</div></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button(
+                "Sales Rep Login", key="btn_sales_login",
+                type="primary", use_container_width=True,
+            ):
+                st.session_state["show_login"] = "sales"
+                st.rerun()
+
+    with admin_col:
+        with st.container(border=True, key="login_card_admin"):
+            st.markdown(
+                f'<div class="bm-login-card">'
+                f'<span class="bm-home-icon navy">{_icon("shield")}</span>'
+                f'<div><h2>Administrator</h2>'
+                f'<p>Manage configurations, business knowledge, platform settings, and review recent sessions and dashboards.</p>'
+                f'</div></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button(
+                "Admin Login", key="btn_admin_login",
+                type="primary", use_container_width=True,
+            ):
+                st.session_state["show_login"] = "admin"
+                st.rerun()
+
+
+# ── Visit schedule (sales rep home) ──────────────────────────────────────────
 
 def _summary(visits, is_today=True):
     completed = [visit for visit in visits if visit.get("status") == "completed"]
@@ -72,7 +176,7 @@ def open_visit(visit, destination):
     st.session_state["navigation"] = destination
 
 
-def render():
+def _render_schedule():
     today = datetime.now(IST).date()
     with st.container(key="home_dashboard"):
         with st.container(key="home_toolbar"):
@@ -81,7 +185,7 @@ def render():
                 selected = st.date_input("Visit calendar", value=today, key="home:date",
                                          label_visibility="collapsed", format="DD/MM/YYYY")
             with heading:
-                label = "Today’s visits" if selected == today else "Scheduled visits"
+                label = "Today's visits" if selected == today else "Scheduled visits"
                 st.markdown(
                     f'<div class="bm-home-heading"><span class="bm-home-icon blue">{_icon("home")}</span>'
                     f'<div><h1>{label}</h1><p>Select a date to view your shop visits and start a visit.</p>'
@@ -129,3 +233,20 @@ def render():
                     upload.button("Upload Recording", icon=":material/upload:",
                                   key="home_upload:" + visit["id"], on_click=open_visit,
                                   args=(visit, "Upload Recording"), use_container_width=True)
+
+
+# ── Entry point ───────────────────────────────────────────────────────────────
+
+def render():
+    role = st.session_state.get("role")
+
+    if not role:
+        show_login = st.session_state.get("show_login")
+        if show_login:
+            _render_login_form(show_login)
+        else:
+            _render_role_select()
+        return
+
+    # Sales rep: show the visit schedule
+    _render_schedule()

@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     job_lease_seconds: int = Field(120, ge=30, le=3600)
     ai_timeout_seconds: int = Field(600, ge=10, le=3600)
     min_reasoning_context_tokens: int = 32768
+    minutes_quota: float = Field(150.0, ge=1)
 
 
 @lru_cache

@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from datetime import date, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select
+from sqlalchemy import Date, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.core.database import engine
@@ -20,6 +20,7 @@ from backend.app.models.entities import (
     AudioFile,
     ConfigurationRow,
     Conversation,
+    EvaluationRow,
     EvidenceRow,
     Organization,
     PlatformRow,
@@ -123,6 +124,10 @@ def _route_get(path, params, binary):
         return _export_csv(m[1])
     if m := re.fullmatch(r"/knowledge/([^/]+)", path):
         return _list_records(m[1])
+    if path == "/usage":
+        return _get_usage_summary(params)
+    if path == "/dashboard":
+        return _get_dashboard(params)
     if path == "/platform/models":
         return llm.discover(bool(params.get("refresh", False)))
     if path == "/platform/settings":
@@ -484,6 +489,302 @@ def _import_csv(kind, files):
             )
         db.commit()
     return {"imported": len(records), "mode": "append"}
+
+
+
+
+# ── Platform-wide usage ───────────────────────────────────────────────────────
+
+def _get_usage_summary(params):
+    from backend.app.core.settings import get_settings
+    get_settings.cache_clear()
+    quota_minutes = get_settings().minutes_quota
+
+    with _db() as db:
+        org = organization_id()
+
+        # Per-session: recording duration + AI cost (only sessions with audio)
+        sessions_rows = db.execute(
+            select(
+                Conversation.id.label("session_id"),
+                Conversation.name.label("session_name"),
+                Conversation.salesperson,
+                Conversation.store,
+                Conversation.created_at,
+                Conversation.status,
+                AudioFile.duration_seconds,
+                AudioFile.size_bytes,
+                func.sum(AIUsage.cost).label("ai_cost"),
+                func.sum(AIUsage.input_tokens).label("input_tokens"),
+                func.sum(AIUsage.output_tokens).label("output_tokens"),
+            )
+            .join(AudioFile, AudioFile.session_id == Conversation.id)
+            .outerjoin(AIUsage, AIUsage.session_id == Conversation.id)
+            .where(Conversation.organization_id == org)
+            .group_by(
+                Conversation.id, Conversation.name, Conversation.salesperson,
+                Conversation.store, Conversation.created_at, Conversation.status,
+                AudioFile.duration_seconds, AudioFile.size_bytes,
+            )
+            .order_by(Conversation.created_at.desc())
+        ).mappings().all()
+
+        # Daily trend: sum of recording minutes per day (completed only)
+        by_date = db.execute(
+            select(
+                cast(Conversation.created_at, Date).label("date"),
+                func.count(Conversation.id).label("sessions"),
+                func.sum(AudioFile.duration_seconds).label("duration_seconds"),
+                func.sum(AIUsage.cost).label("ai_cost"),
+            )
+            .join(AudioFile, AudioFile.session_id == Conversation.id)
+            .outerjoin(AIUsage, AIUsage.session_id == Conversation.id)
+            .where(
+                Conversation.organization_id == org,
+                Conversation.status == "completed",
+            )
+            .group_by(cast(Conversation.created_at, Date))
+            .order_by(cast(Conversation.created_at, Date).desc())
+            .limit(30)
+        ).mappings().all()
+
+    from datetime import date as _date
+
+    sessions = [dict(r) for r in sessions_rows]
+    consumed_seconds = sum(
+        r["duration_seconds"] for r in sessions if r["status"] == "completed"
+    )
+    consumed_minutes = consumed_seconds / 60
+    remaining_minutes = max(0.0, quota_minutes - consumed_minutes)
+    pct_used = min(100.0, consumed_minutes / quota_minutes * 100) if quota_minutes > 0 else 0
+
+    daily_rows = [dict(r) for r in by_date]
+
+    return {
+        "quota_minutes": quota_minutes,
+        "consumed_minutes": consumed_minutes,
+        "remaining_minutes": remaining_minutes,
+        "pct_used": pct_used,
+        "completed_sessions": sum(1 for r in sessions if r["status"] == "completed"),
+        "total_sessions": len(sessions),
+        "total_ai_cost": sum(r["ai_cost"] or 0 for r in sessions),
+        "sessions": sessions,
+        "by_date": daily_rows,
+    }
+# ── Dashboard ─────────────────────────────────────────────────────────────────
+
+def _get_dashboard(params):
+    days = int(params.get("days", 365))
+    salesperson_filter = params.get("salesperson")  # comma-separated names or None
+
+    with _db() as db:
+        org = organization_id()
+
+        from sqlalchemy import and_, text
+
+        # All unique salespersons in this org (for the filter list)
+        all_persons = [
+            r[0] for r in db.execute(
+                select(Conversation.salesperson)
+                .where(Conversation.organization_id == org, Conversation.is_test.is_(False))
+                .distinct()
+                .order_by(Conversation.salesperson)
+            ).all()
+            if r[0]
+        ]
+
+        latest_run_sq = (
+            select(
+                AnalysisRun.session_id,
+                AnalysisRun.id.label("run_id"),
+                func.max(AnalysisRun.completed_at).label("max_completed_at"),
+            )
+            .where(AnalysisRun.status == "completed")
+            .group_by(AnalysisRun.session_id, AnalysisRun.id)
+            .subquery()
+        )
+
+        base_q = (
+            select(
+                Conversation.id.label("session_id"),
+                Conversation.salesperson,
+                Conversation.territory,
+                cast(Conversation.recording_date, Date).label("rec_date"),
+                AnalysisRun.id.label("run_id"),
+                AnalysisRun.overall_score,
+                AnalysisRun.visit_outcome,
+                AnalysisRun.products_discussed_count,
+                AnalysisRun.products_accepted_count,
+                AudioFile.duration_seconds,
+            )
+            .join(AudioFile, AudioFile.session_id == Conversation.id)
+            .join(latest_run_sq, latest_run_sq.c.session_id == Conversation.id)
+            .join(
+                AnalysisRun,
+                and_(
+                    AnalysisRun.session_id == Conversation.id,
+                    AnalysisRun.completed_at == latest_run_sq.c.max_completed_at,
+                    AnalysisRun.status == "completed",
+                ),
+            )
+            .where(
+                Conversation.organization_id == org,
+                Conversation.is_test.is_(False),
+                Conversation.recording_date >= func.now() - text(f"INTERVAL '{int(days)} days'"),
+            )
+        )
+        if salesperson_filter:
+            names = [s.strip() for s in salesperson_filter.split(",") if s.strip()]
+            if names:
+                from sqlalchemy import tuple_
+                base_q = base_q.where(Conversation.salesperson.in_(names))
+
+        rows = db.execute(base_q.order_by(Conversation.recording_date.desc())).mappings().all()
+        sessions = [dict(r) for r in rows]
+
+        # Criterion scores per run
+        run_ids = [r["run_id"] for r in sessions]
+        criterion_rows: list[dict] = []
+        if run_ids:
+            crit_data = db.execute(
+                select(
+                    EvaluationRow.run_id,
+                    EvaluationRow.criterion_id,
+                    EvaluationRow.score,
+                    EvaluationRow.weight,
+                    EvaluationRow.applicability,
+                )
+                .where(
+                    EvaluationRow.run_id.in_(run_ids),
+                    EvaluationRow.applicability == "applicable",
+                )
+            ).mappings().all()
+            # Filter null scores at Python level to avoid SQLAlchemy version quirks
+            criterion_rows = [dict(r) for r in crit_data if r["score"] is not None]
+
+    # Map run_id -> salesperson
+    run_to_person = {r["run_id"]: (r["salesperson"] or "Unknown") for r in sessions}
+
+    # ── Criterion breakdown: avg per (salesperson, criterion_id) ─────────────
+    crit_by_person: dict = {}
+    for cr in criterion_rows:
+        person = run_to_person.get(cr["run_id"], "Unknown")
+        cid = cr["criterion_id"]
+        key = (person, cid)
+        if key not in crit_by_person:
+            crit_by_person[key] = []
+        crit_by_person[key].append(cr["score"])
+
+    # Collect all criterion ids (preserve order from first occurrence)
+    seen_crit: list = []
+    for cr in criterion_rows:
+        if cr["criterion_id"] not in seen_crit:
+            seen_crit.append(cr["criterion_id"])
+
+    criterion_heatmap: dict = {}
+    for (person, cid), scores_list in crit_by_person.items():
+        if person not in criterion_heatmap:
+            criterion_heatmap[person] = {}
+        criterion_heatmap[person][cid] = round(sum(scores_list) / len(scores_list), 1)
+
+    # ── Overall KPIs ──────────────────────────────────────────────────────────
+    scores = [r["overall_score"] for r in sessions if r["overall_score"] is not None]
+    total = len(sessions)
+    avg_score = round(sum(scores) / len(scores), 1) if scores else None
+
+    total_discussed = sum(r["products_discussed_count"] or 0 for r in sessions)
+    total_accepted = sum(r["products_accepted_count"] or 0 for r in sessions)
+    acceptance_rate = round(total_accepted / total_discussed * 100) if total_discussed else 0
+
+    outcome_counts: dict = {}
+    for r in sessions:
+        o = r["visit_outcome"] or "unknown"
+        outcome_counts[o] = outcome_counts.get(o, 0) + 1
+
+    # ── Per-salesperson aggregation ───────────────────────────────────────────
+    by_person: dict = {}
+    for r in sessions:
+        name = r["salesperson"] or "Unknown"
+        if name not in by_person:
+            by_person[name] = {
+                "salesperson": name,
+                "sessions": 0,
+                "scores": [],
+                "outcomes": {},
+                "products_discussed": 0,
+                "products_accepted": 0,
+                "duration_seconds": 0.0,
+            }
+        p = by_person[name]
+        p["sessions"] += 1
+        if r["overall_score"] is not None:
+            p["scores"].append(r["overall_score"])
+        o = r["visit_outcome"] or "unknown"
+        p["outcomes"][o] = p["outcomes"].get(o, 0) + 1
+        p["products_discussed"] += r["products_discussed_count"] or 0
+        p["products_accepted"] += r["products_accepted_count"] or 0
+        p["duration_seconds"] += r["duration_seconds"] or 0.0
+
+    leaderboard = []
+    for name, p in by_person.items():
+        avg = round(sum(p["scores"]) / len(p["scores"]), 1) if p["scores"] else None
+        disc = p["products_discussed"]
+        acc = p["products_accepted"]
+        leaderboard.append({
+            "salesperson": name,
+            "sessions": p["sessions"],
+            "avg_score": avg,
+            "positive_outcomes": p["outcomes"].get("positive_outcome", 0),
+            "negative_outcomes": p["outcomes"].get("negative_outcome", 0),
+            "neutral_outcomes": p["outcomes"].get("neutral_outcome", 0),
+            "products_discussed": disc,
+            "products_accepted": acc,
+            "acceptance_rate": round(acc / disc * 100) if disc else 0,
+            "avg_duration_min": round(p["duration_seconds"] / 60 / p["sessions"], 1) if p["sessions"] else 0.0,
+            "criterion_scores": criterion_heatmap.get(name, {}),
+        })
+    leaderboard.sort(key=lambda x: (x["avg_score"] is None, -(x["avg_score"] or 0)))
+
+    # ── Daily trend ───────────────────────────────────────────────────────────
+    daily: dict = {}
+    for r in sessions:
+        d = str(r["rec_date"])[:10]
+        if d not in daily:
+            daily[d] = {"date": d, "sessions": 0, "scores": []}
+        daily[d]["sessions"] += 1
+        if r["overall_score"] is not None:
+            daily[d]["scores"].append(r["overall_score"])
+
+    trend = sorted(
+        [
+            {
+                "date": d,
+                "sessions": v["sessions"],
+                "avg_score": round(sum(v["scores"]) / len(v["scores"]), 1) if v["scores"] else None,
+            }
+            for d, v in daily.items()
+        ],
+        key=lambda x: x["date"],
+    )
+
+    top = leaderboard[0]["salesperson"] if leaderboard else None
+    positive = outcome_counts.get("positive_outcome", 0)
+    positive_rate = round(positive / total * 100) if total else 0
+
+    return {
+        "total_sessions": total,
+        "avg_score": avg_score,
+        "top_performer": top,
+        "positive_rate": positive_rate,
+        "acceptance_rate": acceptance_rate,
+        "total_discussed": total_discussed,
+        "total_accepted": total_accepted,
+        "outcome_distribution": outcome_counts,
+        "leaderboard": leaderboard,
+        "trend": trend,
+        "criterion_ids": seen_crit,
+        "salespersons": all_persons,
+    }
 
 
 # ── Platform ──────────────────────────────────────────────────────────────────

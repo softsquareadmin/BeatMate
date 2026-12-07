@@ -6,15 +6,21 @@ from pathlib import Path
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[2]
-NAVIGATION = [
+
+SALES_NAV = [
     "Home",
     "Live Session",
     "Upload Recording",
     "Shelf Photo",
+]
+
+ADMIN_NAV = [
     "Configurations",
     "Business Knowledge",
     "Platform Administration",
     "Recent Sessions",
+    "Dashboards",
+    "Usage",
 ]
 
 
@@ -34,15 +40,51 @@ def apply_theme():
 
 def masthead():
     with st.container(key="masthead"):
-        name = escape(os.getenv("DISPLAY_NAME", "Sales representative"))
+        role = st.session_state.get("role")
+        display_name = st.session_state.get("display_name", os.getenv("DISPLAY_NAME", "BeatMate"))
+        name = escape(display_name)
+        role_badge = escape("Admin" if role == "admin" else "Sales Rep") if role else ""
+        role_html = (
+            f'<span class="bm-role-pill">{role_badge}</span>' if role_badge else ""
+        )
+
         st.markdown(
-            """<div class="bm-brand"><div class="bm-logo"><svg width="28" height="28" viewBox="0 0 26 26" fill="none"><rect x="3" y="10" width="3" height="6" rx="1.5" fill="white"/><rect x="8.5" y="6" width="3" height="14" rx="1.5" fill="white"/><rect x="14" y="8" width="3" height="10" rx="1.5" fill="white"/><circle cx="21" cy="13" r="2.5" fill="#F5821F"/></svg></div><div><b>BeatMate</b><small>Field sales conversation and shelf assistant</small></div><div class="bm-profile"><small>A Softsquare product</small><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.6"/><path d="M4 21v-2a8 8 0 0 1 16 0v2" stroke="currentColor" stroke-width="1.6"/></svg>"""
-            + name + "</span></div></div>",
+            '<div class="bm-brand">'
+            '<div class="bm-logo"><svg width="28" height="28" viewBox="0 0 26 26" fill="none">'
+            '<rect x="3" y="10" width="3" height="6" rx="1.5" fill="white"/>'
+            '<rect x="8.5" y="6" width="3" height="14" rx="1.5" fill="white"/>'
+            '<rect x="14" y="8" width="3" height="10" rx="1.5" fill="white"/>'
+            '<circle cx="21" cy="13" r="2.5" fill="#F5821F"/></svg></div>'
+            "<div><b>BeatMate</b><small>Field sales conversation and shelf assistant</small></div>"
+            '<div class="bm-profile"><small>A Softsquare product</small>'
+            '<span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+            '<circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.6"/>'
+            '<path d="M4 21v-2a8 8 0 0 1 16 0v2" stroke="currentColor" stroke-width="1.6"/></svg>'
+            + name + role_html + "</span></div></div>",
             unsafe_allow_html=True,
         )
-        return st.radio(
-            "Navigation", NAVIGATION, index=0, horizontal=True, label_visibility="collapsed", key="navigation"
-        )
+
+        if not role:
+            return None
+
+        nav = SALES_NAV if role == "sales" else ADMIN_NAV
+        current = st.session_state.get("navigation", nav[0])
+        default_idx = nav.index(current) if current in nav else 0
+
+        nav_col, signout_col = st.columns([20, 2])
+        with nav_col:
+            page = st.radio(
+                "Navigation", nav, index=default_idx, horizontal=True,
+                label_visibility="collapsed", key="navigation",
+            )
+        with signout_col:
+            with st.container(key="masthead_signout"):
+                if st.button("Sign out", key="signout_btn"):
+                    for k in list(st.session_state.keys()):
+                        del st.session_state[k]
+                    st.rerun()
+
+        return page
 
 
 def title(heading, description=""):
