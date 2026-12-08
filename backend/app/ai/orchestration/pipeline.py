@@ -77,13 +77,9 @@ class Pipeline:
 
     @contextmanager
     def audio_content(self, data, audio_format, model, run_id, alias):
-        if len(data) <= model["max_audio_bytes"]:
+        if model.get("transport") not in {"provider_files", "managed_files"}:
             yield self.llm.audio_part(data, audio_format)
             return
-        if model.get("transport") not in {"provider_files", "managed_files"}:
-            raise AppError(
-                "Audio exceeds the inline input limit. Enable provider_files for a verified SDK model or use a shorter recording."
-            )
         file_id = self.llm.upload_file(alias, data, audio_format)
         reference_id = None
         try:
@@ -94,6 +90,7 @@ class Pipeline:
                 db.flush()
                 reference_id = row.id
                 db.commit()
+            self.llm.wait_for_file(file_id)
             yield self.llm.file_part(file_id)
         finally:
             status = "deleted"
@@ -176,10 +173,6 @@ class Pipeline:
             self.stage("extracting")
             alias = run.settings_snapshot["audio_model"]
             model = self.llm.require_model(alias, "pass1")
-            if audio.duration_seconds > model["max_audio_seconds"]:
-                raise AppError(
-                    "Recording exceeds this deployment's verified audio duration limit. Upload a shorter recording."
-                )
             with self.storage_factory() as storage:
                 data = storage.download(audio.bucket, audio.object_path)
             data, audio_format = prepare_audio(data, Path(audio.original_filename).suffix.lower(), model)

@@ -51,6 +51,10 @@ class FakeSDK:
     def file_delete(self, **kwargs):
         self.calls.append(("file_delete", kwargs))
 
+    def file_retrieve(self, **kwargs):
+        self.calls.append(("file_retrieve", kwargs))
+        return {"status": "processed"}
+
 
 @pytest.fixture
 def sdk_client(tmp_path):
@@ -152,6 +156,8 @@ def test_truncated_output_rejected(sdk_client, evidence):
 def test_sdk_files_use_provider_key_and_native_reference(sdk_client):
     reference = sdk_client.upload_file("audio", b"TEST AUDIO", "wav")
     assert sdk_client.file_part(reference)["file"]["file_id"].endswith("/files/TEST")
+    assert sdk_client.file_part(reference)["file"]["format"] == "audio/wav"
+    sdk_client.wait_for_file(reference)
     sdk_client.delete_file(reference)
     creation = next(call[1] for call in sdk_client.sdk.calls if call[0] == "create_file")
     deletion = next(call[1] for call in sdk_client.sdk.calls if call[0] == "file_delete")

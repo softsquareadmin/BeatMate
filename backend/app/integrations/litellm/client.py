@@ -125,11 +125,15 @@ class LLMClient:
                 "max_input_tokens": context,
             },
             "metadata_source": "declaration" if overrides else "sdk",
-            "transport": entry.get("transport", "inline"),
-            "audio_formats": entry.get("audio_formats", ["mp3", "wav"]),
-            "max_audio_bytes": entry.get("max_audio_bytes", 12 * 1024 * 1024),
-            "max_file_bytes": entry.get("max_file_bytes", 200 * 1024 * 1024),
-            "max_audio_seconds": entry.get("max_audio_seconds", 3600),
+            "transport": entry.get(
+                "transport", "provider_files" if entry["model"].startswith("gemini/") else "inline"
+            ),
+            "audio_formats": entry.get(
+                "audio_formats",
+                ["mp3", "wav", "m4a", "mp4", "ogg"]
+                if entry["model"].startswith("gemini/")
+                else ["mp3", "wav"],
+            ),
             "max_output_tokens": entry.get(
                 "max_output_tokens", min(metadata.get("max_output_tokens") or 16384, 65536)
             ),
@@ -256,7 +260,13 @@ class LLMClient:
     def upload_file(self, alias, data, audio_format):
         options = self.options(alias)
         provider = options.pop("model").split("/", 1)[0]
-        mime = {"mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg"}.get(audio_format, "audio/mp4")
+        mime = {
+            "mp3": "audio/mpeg",
+            "wav": "audio/wav",
+            "ogg": "audio/ogg",
+            "m4a": "audio/mp4",
+            "mp4": "video/mp4",
+        }[audio_format]
         try:
             response = self.sdk.create_file(
                 file=("recording." + audio_format, data, mime),
@@ -265,14 +275,49 @@ class LLMClient:
                 **options,
             )
             file_id = response["id"] if isinstance(response, dict) else response.id
-            return json.dumps({"alias": alias, "provider": provider, "id": file_id})
+            return json.dumps({"alias": alias, "provider": provider, "id": file_id, "mime_type": mime})
         except Exception as error:
             raise LLMError(
                 "LiteLLM SDK file upload failed. Verify file-input support for the selected provider and model."
             ) from error
 
     def file_part(self, reference):
-        return {"type": "file", "file": {"file_id": json.loads(reference)["id"]}}
+        record = json.loads(reference)
+        return {
+            "type": "file",
+            "file": {
+                "file_id": record["id"],
+                **({"format": record["mime_type"]} if record.get("mime_type") else {}),
+            },
+        }
+
+    def wait_for_file(self, reference):
+        record = json.loads(reference)
+        if record["provider"] != "gemini":
+            return
+        options = self.options(record["alias"])
+        options.pop("model")
+        deadline = time.monotonic() + min(120, self.settings.ai_timeout_seconds)
+        while time.monotonic() < deadline:
+            try:
+                response = self.sdk.file_retrieve(
+                    file_id=record["id"],
+                    custom_llm_provider=record["provider"],
+                    **options,
+                )
+            except Exception as error:
+                raise LLMError(
+                    "Could not check the uploaded audio file's processing status.", transient=True
+                ) from error
+            status = response.get("status") if isinstance(response, dict) else response.status
+            if status == "processed":
+                return
+            if status == "error":
+                raise LLMError("The provider could not process this recording.")
+            time.sleep(1)
+        raise LLMError(
+            "The provider is still preparing this recording. Retry processing shortly.", transient=True
+        )
 
     def delete_file(self, reference):
         try:

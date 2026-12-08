@@ -9,11 +9,8 @@ beatmate-audio:
   model: gemini/gemini-4-hydrogen
   display_name: Gemini 4 Hydrogen · Audio understanding
   api_key_env: GEMINI_API_KEY
-  transport: inline
-  audio_formats: [mp3, wav]
-  max_audio_bytes: 12582912
-  max_file_bytes: 209715200
-  max_audio_seconds: 3600
+  transport: provider_files
+  audio_formats: [mp3, wav, m4a, mp4, ogg]
   max_output_tokens: 65536
 beatmate-reasoning:
   model: gemini/gemini-4-hydrogen

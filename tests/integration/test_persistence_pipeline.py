@@ -67,8 +67,6 @@ class TestModeLLM:
     def require_model(self, alias, stage):
         return {
             "alias": alias,
-            "max_audio_seconds": 3600,
-            "max_audio_bytes": 20000000,
             "audio_formats": ["wav", "mp3"],
             "max_output_tokens": 65536,
             "capabilities": {"max_input_tokens": 1048576},

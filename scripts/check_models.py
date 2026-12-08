@@ -47,8 +47,9 @@ def main():
     )
     file_id = None
     try:
-        if args.provider_file:
+        if args.provider_file or model.get("transport") in {"provider_files", "managed_files"}:
             file_id = llm.upload_file(settings.default_audio_model_alias, audio, fmt)
+            llm.wait_for_file(file_id)
             inputs[-1]["content"].append(llm.file_part(file_id))
         else:
             inputs[-1]["content"].append(llm.audio_part(audio, fmt))

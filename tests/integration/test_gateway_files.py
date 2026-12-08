@@ -17,7 +17,7 @@ class ProviderFileTestLLM(TestModeLLM):
 
     def require_model(self, alias, stage):
         model = super().require_model(alias, stage)
-        model.update(transport="managed_files", max_audio_bytes=100, max_file_bytes=20000000)
+        model.update(transport="managed_files")
         return model
 
     def upload_file(self, alias, data, fmt):
@@ -26,6 +26,9 @@ class ProviderFileTestLLM(TestModeLLM):
 
     def delete_file(self, file_id):
         self.deletions.append(file_id)
+
+    def wait_for_file(self, file_id):
+        pass
 
     def file_part(self, reference):
         return {"type": "file", "file": {"file_id": reference}}
