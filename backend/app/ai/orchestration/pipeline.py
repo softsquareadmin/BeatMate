@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.ai.prompts import audio_understanding, business_analysis
-from backend.app.ai.validation.business import validate_business
+from backend.app.ai.validation.business import DuplicateProductConflict, validate_business
 from backend.app.ai.validation.results import validate_evidence
 from backend.app.core.analysis_policy import analysis_policy
 from backend.app.core.errors import AppError, LeaseLost
@@ -245,9 +245,8 @@ class Pipeline:
             raise AppError(
                 "Evidence exceeds the selected reasoning model's context budget. Choose a larger-context deployment."
             )
-        result, metrics = self.call(
-            alias, "pass2", messages, BusinessAnalysisResponse, model, run.id, session.id, job.attempt,
-            validator=lambda result: validate_business(result, config, run.knowledge_snapshot),
+        result, metrics = self.analyze_business(
+            alias, messages, model, run, session, job.attempt, config, audio,
         )
         self.stage("calculating_scores")
         metrics_summary = business_metrics(result, config)
@@ -283,6 +282,28 @@ class Pipeline:
             job.lease_until, job.lease_token = None, None
             db.get(Conversation, session.id).status = "completed"
             db.commit()
+
+    def analyze_business(self, alias, messages, model, run, session, attempt, config, audio):
+        def analyze(request, request_attempt):
+            return self.call(
+                alias, "pass2", request, BusinessAnalysisResponse, model, run.id, session.id, request_attempt,
+                validator=lambda result: validate_business(result, config, run.knowledge_snapshot),
+            )
+
+        try:
+            return analyze(messages, attempt)
+        except DuplicateProductConflict as error:
+            corrected = [*messages, {
+                "role": "user",
+                "content": "The previous analysis failed validation: " + error.message
+                + " Regenerate the complete analysis from the original conversation above. Return exactly one "
+                "record per product/pack, reconcile changing decisions using chronology, and update every related "
+                "product reference. Preserve supported details; use unknown/null for unresolved ambiguity. "
+                "Return the full structured response, not a patch.",
+            }]
+            # Only one correction request. Each request keeps its own usage and validation status.
+            self.save_prompt("pass2", corrected, BusinessAnalysisResponse, model, audio)
+            return analyze(corrected, attempt + 1)
 
     def fail(self, error):
         if isinstance(error, LeaseLost):

@@ -1,4 +1,5 @@
 import logging
+import os
 import sys
 import threading
 import time
@@ -10,8 +11,14 @@ import streamlit as st
 
 from frontend.components.design import apply_theme, hint, masthead, notify, title
 from frontend.services.api import APIError
-from frontend.views import configurations, home, knowledge, live, platform, recent, upload, usage
 from frontend.views import analytics_dashboard as dashboard
+from frontend.views import configurations, home, knowledge, live, platform, recent, upload, usage
+
+# Also configure direct `streamlit run` launches and already-running worker
+# threads when Streamlit reruns this entry point after a local FFmpeg install.
+media_bin = Path(__file__).resolve().parents[1] / ".tools" / "ffmpeg" / "bin"
+if media_bin.is_dir() and str(media_bin) not in os.environ.get("PATH", "").split(os.pathsep):
+    os.environ["PATH"] = str(media_bin) + os.pathsep + os.environ.get("PATH", "")
 
 st.set_page_config(
     page_title="BeatMate · Field sales intelligence",

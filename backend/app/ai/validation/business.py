@@ -8,6 +8,15 @@ from backend.app.core.errors import AppError
 from backend.app.schemas.business_analysis import BusinessAnalysisResponse
 
 
+class DuplicateProductConflict(AppError):
+    def __init__(self, first_id, second_id, fields):
+        super().__init__(
+            f"Duplicate product records {first_id} and {second_id} contain conflicting commercial outcomes "
+            f"({', '.join(fields)}). Consolidate the product using the conversation's final supported decision.",
+            code="duplicate_product_conflict",
+        )
+
+
 def normalized(value):
     value = unicodedata.normalize("NFKC", value or "").casefold()
     # Keep letters, numbers and combining marks in every script. ASCII-only
@@ -150,9 +159,12 @@ def deduplicate_products(result):
             canonical[key] = product
             continue
         previous = canonical[key]
-        for field in ("outcome", "order_status", "purchase_driver", "order_details", "commercial_details"):
-            if getattr(previous, field) != getattr(product, field):
-                raise AppError("Duplicate product records contain conflicting commercial outcomes")
+        conflicts = [
+            field for field in ("outcome", "order_status", "purchase_driver", "order_details", "commercial_details")
+            if getattr(previous, field) != getattr(product, field)
+        ]
+        if conflicts:
+            raise DuplicateProductConflict(previous.product_id, product.product_id, conflicts)
         previous.purchase_barriers = list(
             dict.fromkeys(previous.purchase_barriers + product.purchase_barriers)
         )

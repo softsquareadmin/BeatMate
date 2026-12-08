@@ -26,6 +26,7 @@ class LLMError(AppError):
 
 class LLMClient:
     def __init__(self, settings=None, sdk=None):
+        self._explicit_settings = settings is not None
         self.settings = settings or get_settings()
         self._sdk = sdk
         self._cache = None
@@ -69,7 +70,9 @@ class LLMClient:
 
     def credential(self, entry):
         name = entry["api_key_env"]
-        if hasattr(self.settings, name.lower()):
+        # Injected settings stay isolated for tests/custom clients. Production
+        # credentials are resolved live so startup-cached empty keys cannot mask .env edits.
+        if self._explicit_settings and hasattr(self.settings, name.lower()):
             return getattr(self.settings, name.lower())
         return os.environ.get(name) or dotenv_values(ROOT / ".env").get(name) or ""
 
@@ -166,6 +169,9 @@ class LLMClient:
 
     def complete(self, alias, messages, schema, max_tokens):
         options = self.options(alias)
+        effort = self.entry(alias).get("reasoning_effort")
+        if effort is not None:
+            options["reasoning_effort"] = effort
         try:
             response = self.sdk.completion(
                 **options,
@@ -219,6 +225,7 @@ class LLMClient:
                     else "reported"
                     if cost is not None
                     else "unavailable",
+                    **({"reasoning_effort": effort} if effort is not None else {}),
                 },
             }
             choice = data["choices"][0]

@@ -110,6 +110,26 @@ def test_direct_sdk_preserves_audio_schema_and_disables_retries(sdk_client, evid
     assert options["messages"][0]["content"][0]["type"] == "input_audio"
     assert metrics["provider_model"] == "actual-provider-id"
     assert metrics["cost"] == 0.01 and metrics["details"]["cost_type"] == "estimated"
+    assert "reasoning_effort" not in options
+
+
+def test_luna_high_effort_is_sent_to_sdk_and_recorded_in_usage(sdk_client, evidence):
+    from pathlib import Path
+
+    registry = Path(sdk_client.settings.model_config_file)
+    entries = yaml.safe_load(registry.read_text(encoding="utf-8"))
+    entries["openai/gpt-6-luna"] = {
+        "model": "openai/gpt-6-luna", "api_key_env": "OPENAI_API_KEY", "reasoning_effort": "high",
+    }
+    registry.write_text(yaml.safe_dump(entries), encoding="utf-8")
+    sdk_client.settings.openai_api_key = "TEST-OPENAI"
+    sdk_client.sdk.response = response(evidence)
+    _, metrics = sdk_client.complete("openai/gpt-6-luna", [], EvidencePackage, 1000)
+    options = next(call[1] for call in sdk_client.sdk.calls if call[0] == "completion")
+    assert options["reasoning_effort"] == "high"
+    assert options["model"] == "openai/gpt-6-luna"
+    assert metrics["details"]["reasoning_effort"] == "high"
+    assert "reasoning_effort" not in sdk_client.options("openai/gpt-6-luna")
 
 
 @pytest.mark.parametrize("status, transient", [(400, False), (401, False), (429, True), (503, True)])

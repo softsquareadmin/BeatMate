@@ -45,6 +45,10 @@ Use the direct PostgreSQL connection or Supabase session pooler on port 5432. UR
 
 Install FFmpeg, including `ffprobe`, on the backend/worker PATH for M4A/MP4 validation, conversion/compression and supplementary audio verification. MP4 must contain audio. Valid MP3/WAV/OGG can be inspected without FFmpeg. Temporary media files are deleted after processing.
 
+Alternatively, place the FFmpeg executables in `.tools/ffmpeg/bin` inside the project; the worker detects them automatically without a system PATH change. On Windows this directory should contain `ffmpeg.exe` and `ffprobe.exe`. The 50 MB upload limit is separate from the model's 12 MiB inline limit: larger recordings are automatically compressed before inference, and the original upload is retained.
+
+For Streamlit Community Cloud, the root `packages.txt` installs FFmpeg (including ffprobe) on the hosting server. Commit this file and the current application code to the deployed repository and let the app rebuild before retrying failed processing. Local `.tools` binaries are ignored by Git and do not install tools on the deployed server. Every app or worker sharing the same database can claim queued jobs, so update or stop older instances as well.
+
 ## Supabase initialization
 
 Run these files in the project's SQL Editor, in order:
@@ -87,6 +91,8 @@ another-reasoning-model:
 Set the corresponding provider key in the backend/worker environment or `.env`, restart the application, then select an eligible model. `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` are optional examples in `.env.example`; leave them blank when only using Gemini.
 
 The SDK receives `num_retries=0`; the PostgreSQL worker owns bounded retry attempts. Required audio and JSON-schema parameters are never intentionally dropped, and no model fallback occurs silently. Provider errors, missing credentials, blocked/truncated responses and invalid output produce explicit failures.
+
+If business analysis returns duplicate product/pack records with conflicting commercial details, the backend makes one additional reasoning request using the original stored conversation and specific validation feedback. Both requests retain separate usage records. The corrected response must pass the same validation; unresolved conflicts still fail. Audio is not reprocessed for this correction.
 
 The default inline native MP3/WAV limit is 12 MiB (leaving room for base64 expansion/instructions), with a one-hour duration limit. Larger recordings can be compressed to mono 16 kHz/48 kbps MP3. For verified provider file support, set the audio registry entry's `transport: provider_files`. Larger media then uses LiteLLM SDK `create_file`, completion file references and `file_delete`; no gateway database is needed. Persistent cleanup records allow retrying interrupted/failed provider-file deletion. Supabase remains the permanent original source. Automatic chunking/speaker reconciliation and long-decode continuation are outside V1; oversized/incomplete recordings fail explicitly.
 

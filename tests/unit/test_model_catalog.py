@@ -149,3 +149,27 @@ def test_dynamic_model_resolves_after_restart_without_catalog_network(client):
         client.require_model("openai/text-embedding-3-small", "pass2")
     with pytest.raises(LLMError):
         client.require_model("unknown/model", "pass2")
+
+
+def test_production_credentials_reload_dotenv_after_cached_empty_settings(tmp_path, monkeypatch):
+    registry = tmp_path / "models.yaml"
+    registry.write_text("audio:\n  model: gemini/test\n  api_key_env: GEMINI_API_KEY\n", encoding="utf-8")
+    monkeypatch.setattr("backend.app.integrations.litellm.client.ROOT", tmp_path)
+    monkeypatch.setattr(
+        "backend.app.integrations.litellm.client.get_settings",
+        lambda: Settings(_env_file=None, model_config_file=str(registry)),
+    )
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    client = LLMClient()
+    entry = {"api_key_env": "OPENAI_API_KEY"}
+    assert client.credential(entry) == ""
+    (tmp_path / ".env").write_text("OPENAI_API_KEY=TEST-ADDED-LATER\n", encoding="utf-8")
+    assert client.credential(entry) == "TEST-ADDED-LATER"
+    assert next(p for p in client.catalog.providers() if p["id"] == "openai")["credential_configured"]
+    assert client.options("openai/gpt-4.1")["api_key"] == "TEST-ADDED-LATER"
+    monkeypatch.setenv("OPENAI_API_KEY", "TEST-ENVIRONMENT-OVERRIDE")
+    assert client.credential(entry) == "TEST-ENVIRONMENT-OVERRIDE"
+    monkeypatch.delenv("OPENAI_API_KEY")
+    (tmp_path / ".env").write_text("OPENAI_API_KEY=\n", encoding="utf-8")
+    with pytest.raises(LLMError, match="OPENAI_API_KEY"):
+        client.options("openai/gpt-4.1")

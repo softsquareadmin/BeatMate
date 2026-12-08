@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -8,6 +9,7 @@ from pathlib import Path
 import mutagen
 
 from backend.app.core.errors import AppError
+from backend.app.core.settings import ROOT
 
 MIMES = {
     ".mp3": "audio/mpeg",
@@ -18,15 +20,24 @@ MIMES = {
 }
 
 
+def media_executable(name):
+    executable = shutil.which(name)
+    if executable:
+        return executable
+    local = ROOT / ".tools" / "ffmpeg" / "bin" / (name + (".exe" if os.name == "nt" else ""))
+    return str(local) if local.is_file() else None
+
+
 def probe_file(path):
-    if not shutil.which("ffprobe"):
+    ffprobe = media_executable("ffprobe")
+    if not ffprobe:
         raise AppError(
             "FFmpeg/ffprobe is required for this media container. Install FFmpeg and restart the backend.",
             503,
         )
     result = subprocess.run(
         [
-            "ffprobe",
+            ffprobe,
             "-v",
             "error",
             "-show_entries",
@@ -106,9 +117,11 @@ def prepare_audio(data, suffix, model):
     )
     if len(data) <= limit and audio_format in model["audio_formats"]:
         return data, audio_format
-    if not shutil.which("ffmpeg"):
+    ffmpeg = media_executable("ffmpeg")
+    if not ffmpeg:
         raise AppError(
-            "This recording needs conversion/compression. Install FFmpeg on the worker or upload a smaller MP3/WAV.",
+            "FFmpeg is missing on the server processing this recording. For Streamlit Community Cloud, "
+            "deploy the repository's packages.txt containing ffmpeg and rebuild the app, then retry processing.",
             503,
         )
     with tempfile.TemporaryDirectory(prefix="beatmate-audio-") as directory:
@@ -117,7 +130,7 @@ def prepare_audio(data, suffix, model):
         source.write_bytes(data)
         result = subprocess.run(
             [
-                "ffmpeg",
+                ffmpeg,
                 "-v",
                 "error",
                 "-nostdin",
@@ -147,7 +160,8 @@ def prepare_audio(data, suffix, model):
 
 
 def audio_clip(data, suffix, start, end):
-    if not shutil.which("ffmpeg"):
+    ffmpeg = media_executable("ffmpeg")
+    if not ffmpeg:
         raise AppError("Supplementary audio verification requires FFmpeg on the worker.", 503)
     with tempfile.TemporaryDirectory(prefix="beatmate-verify-") as directory:
         source = Path(directory) / ("original" + suffix)
@@ -155,7 +169,7 @@ def audio_clip(data, suffix, start, end):
         source.write_bytes(data)
         result = subprocess.run(
             [
-                "ffmpeg",
+                ffmpeg,
                 "-v",
                 "error",
                 "-nostdin",

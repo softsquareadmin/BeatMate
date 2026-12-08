@@ -1,6 +1,7 @@
 """Launch BeatMate as a single Streamlit application. Ctrl+C stops it."""
 
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -41,6 +42,14 @@ def stop(process):
 def main():
     check_port()
     env = {**os.environ, **dotenv_values(ROOT / ".env"), "PYTHONUTF8": "1"}
+    # Streamlit and its background worker must inherit the bundled tools on PATH,
+    # including modules that were imported before the local resolver was added.
+    media_bin = ROOT / ".tools" / "ffmpeg" / "bin"
+    if media_bin.is_dir():
+        env["PATH"] = str(media_bin) + os.pathsep + (env.get("PATH") or "")
+    for name in ("ffmpeg", "ffprobe"):
+        executable = shutil.which(name, path=env.get("PATH"))
+        print(f"{name}: {executable or 'not found; install FFmpeg for audio conversion'}", flush=True)
     command = [
         sys.executable, "-m", "streamlit", "run", "frontend/app.py",
         "--server.address", "127.0.0.1",
