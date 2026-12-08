@@ -2,8 +2,9 @@
 
 The management **Analytics** page provides eight commercial intelligence sections,
 shared filters, stored-report drill-down and CSV exports. Phone layouts use compact
-navigation selectors and stacked charts. Technical usage and reliability are under
-**Platform Administration → Platform Operations**. See
+navigation selectors and stacked charts. Per-session AI usage is available through
+the **AI usage** button in **Recent Sessions**. Platform Administration manages AI
+processing defaults. See
 [analytics implementation and validation](docs/analytics-implementation.txt).
 
 Field sales conversation intelligence, rebuilt from the supplied v8 mockup using Streamlit, FastAPI, Supabase PostgreSQL/Storage and the **LiteLLM Python SDK**.
@@ -68,7 +69,11 @@ Existing application tables and saved model aliases remain compatible with the S
 
 `config/models.yaml` is the server-side model registry. The two stable aliases `beatmate-audio` and `beatmate-reasoning` initially map to `gemini/gemini-4-hydrogen`. They can point to different models. Each entry has a provider-prefixed SDK model ID and an `api_key_env` credential name. No provider keys are stored in YAML or the application database.
 
-Platform Administration reads registered entries and LiteLLM's installed capability metadata, cached for 60 seconds. **Refresh Models** rereads the registry and metadata. This lists configured SDK models; it does not claim those models are authorized on your provider account. Missing credentials are shown explicitly. Capability-unknown entries are excluded from processing dropdowns unless the administrator supplies verified `capabilities` overrides in the registry.
+Platform Administration has separate **Provider** and **Model** selectors for Audio Understanding and Reasoning. It reads `OPENAI_API_KEY`, `GEMINI_API_KEY` and `ANTHROPIC_API_KEY` from the server environment or `.env`, then loads the selected provider's model list using that key. Keys are never returned to the page or stored in platform settings. Restart the application after changing environment credentials.
+
+Provider lists load only when selected and are cached for ten minutes; **Refresh Models** reloads the currently selected providers. The page reads installed capability metadata without initializing the inference SDK. It shows only models compatible with each processing step. Unknown models stay excluded until the installed LiteLLM metadata supports them or a verified registry `capabilities` override is supplied. Native audio input, structured text output and context requirements still apply; a provider can have reasoning models without any compatible audio models. Failed refreshes retain previously loaded or registered models and show a warning.
+
+Click **Save settings** to persist both defaults in the existing organization platform settings. New recordings, configuration tests and reanalysis automatically snapshot these defaults; existing runs retain their original choices. Provider-listed models do not need individual YAML entries: their provider-prefixed IDs resolve directly in the worker, including after restart. The YAML registry remains available for stable aliases and custom limits or verified capability overrides.
 
 Add another model by adding a registry entry, for example:
 
@@ -79,7 +84,7 @@ another-reasoning-model:
   api_key_env: OPENAI_API_KEY
 ```
 
-Set the corresponding provider key in the backend/worker environment or `.env`, refresh models, then select an eligible alias. Audio models require native audio input, structured responses and text output. Reasoning models require structured text output and sufficient context. `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` are optional examples in `.env.example`; leave them blank when only using Gemini.
+Set the corresponding provider key in the backend/worker environment or `.env`, restart the application, then select an eligible model. `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` are optional examples in `.env.example`; leave them blank when only using Gemini.
 
 The SDK receives `num_retries=0`; the PostgreSQL worker owns bounded retry attempts. Required audio and JSON-schema parameters are never intentionally dropped, and no model fallback occurs silently. Provider errors, missing credentials, blocked/truncated responses and invalid output produce explicit failures.
 

@@ -4,8 +4,9 @@ Access
 
 Open Analytics in the existing Admin navigation. Overview loads first. Desktop
 uses eight native, lazily loaded section tabs; phones can scroll the tab strip. Home remains
-the sales representative's separate daily view. Platform Administration has an
-Administration area selector containing Platform Operations.
+the sales representative's separate daily view. Platform Administration manages
+AI processing defaults. Per-session technical usage is available through the
+AI usage button in Recent Sessions.
 
 Install the updated requirements.txt and restart Streamlit (1.55 is required for
 stateful native tabs and their direct navigation actions). The optional HTTP
@@ -222,7 +223,11 @@ existing stored report viewer. Adjacent row selectors provide touch-compatible
 drill-down rather than requiring precise chart clicks. All original report
 content is retrieved from storage; no reanalysis is performed by analytics.
 
-Platform Operations
+Backend operational aggregation
+
+The Platform Operations page has been removed from administration. Recent
+Sessions retains its AI usage dialog. The backend operations API remains available
+for operational aggregation:
 
 Separate request-date cost trends by stage/currency/cost type; model/stage token,
 cost and retry availability; reanalysis usage; completed/failed run counts;

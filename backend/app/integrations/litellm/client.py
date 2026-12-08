@@ -13,6 +13,7 @@ from dotenv import dotenv_values
 
 from backend.app.core.errors import AppError
 from backend.app.core.settings import ROOT, get_settings
+from backend.app.integrations.litellm.catalog import PROVIDERS, ProviderCatalog, model_metadata
 
 
 class LLMError(AppError):
@@ -30,6 +31,7 @@ class LLMClient:
         self._cache = None
         self._expires = 0
         self._lock = threading.Lock()
+        self.catalog = ProviderCatalog(self)
 
     @property
     def sdk(self):
@@ -75,63 +77,73 @@ class LLMClient:
         with self._lock:
             if not refresh and self._cache is not None and time.monotonic() < self._expires:
                 return self._cache
-            sdk = self.sdk
-            models = []
-            for alias, entry in self.declarations().items():
-                try:
-                    metadata = sdk.get_model_info(entry["model"])
-                except Exception:
-                    metadata = {}
-                overrides = entry.get("capabilities", {})
-
-                def capability(key, metadata=metadata, overrides=overrides):
-                    return overrides.get(key, metadata.get(key)) is True
-
-                structured = capability("supports_response_schema")
-                output = overrides.get("text_output", metadata.get("mode") in {"chat", "completion"}) is True
-                context = overrides.get("max_input_tokens") or metadata.get("max_input_tokens") or 0
-                models.append(
-                    {
-                        "alias": alias,
-                        "model": entry["model"],
-                        "display_name": entry.get("display_name", alias),
-                        "provider": entry["model"].split("/", 1)[0],
-                        "credential_configured": bool(self.credential(entry)),
-                        "audio_eligible": capability("supports_audio_input") and structured and output,
-                        "reasoning_eligible": structured
-                        and output
-                        and context >= self.settings.min_reasoning_context_tokens,
-                        "capabilities": {
-                            "audio_input": capability("supports_audio_input"),
-                            "structured_output": structured,
-                            "text_output": output,
-                            "max_input_tokens": context,
-                        },
-                        "metadata_source": "declaration" if overrides else "sdk",
-                        "transport": entry.get("transport", "inline"),
-                        "audio_formats": entry.get("audio_formats", ["mp3", "wav"]),
-                        "max_audio_bytes": entry.get("max_audio_bytes", 12 * 1024 * 1024),
-                        "max_file_bytes": entry.get("max_file_bytes", 200 * 1024 * 1024),
-                        "max_audio_seconds": entry.get("max_audio_seconds", 3600),
-                        "max_output_tokens": entry.get(
-                            "max_output_tokens", min(metadata.get("max_output_tokens") or 16384, 65536)
-                        ),
-                    }
-                )
+            models = [self.describe_model(alias, entry) for alias, entry in self.declarations().items()]
             self._cache = {
                 "sdk_available": True,
                 "connected": any(m["credential_configured"] for m in models),
                 "models": models,
                 "cache_seconds": 60,
                 "access_verified": False,
-                "message": "Local SDK metadata only; provider access requires a live audio check.",
+                "message": "Local metadata; provider access is checked when loading provider model lists.",
             }
             self._expires = time.monotonic() + 60
             return self._cache
 
+    def describe_model(self, alias, entry):
+        if self._sdk is not None:
+            try:
+                metadata = self._sdk.get_model_info(entry["model"])
+            except Exception:
+                metadata = {}
+        else:
+            metadata = model_metadata(entry["model"])
+        overrides = entry.get("capabilities", {})
+
+        def capability(key):
+            return overrides.get(key, metadata.get(key)) is True
+
+        structured = capability("supports_response_schema")
+        output = overrides.get("text_output", metadata.get("mode") in {"chat", "completion"}) is True
+        context = overrides.get("max_input_tokens") or metadata.get("max_input_tokens") or 0
+        return {
+            "alias": alias,
+            "model": entry["model"],
+            "display_name": entry.get("display_name", alias),
+            "provider": entry["model"].split("/", 1)[0],
+            "credential_configured": bool(self.credential(entry)),
+            "audio_eligible": capability("supports_audio_input") and structured and output,
+            "reasoning_eligible": structured
+            and output
+            and context >= self.settings.min_reasoning_context_tokens,
+            "capabilities": {
+                "audio_input": capability("supports_audio_input"),
+                "structured_output": structured,
+                "text_output": output,
+                "max_input_tokens": context,
+            },
+            "metadata_source": "declaration" if overrides else "sdk",
+            "transport": entry.get("transport", "inline"),
+            "audio_formats": entry.get("audio_formats", ["mp3", "wav"]),
+            "max_audio_bytes": entry.get("max_audio_bytes", 12 * 1024 * 1024),
+            "max_file_bytes": entry.get("max_file_bytes", 200 * 1024 * 1024),
+            "max_audio_seconds": entry.get("max_audio_seconds", 3600),
+            "max_output_tokens": entry.get(
+                "max_output_tokens", min(metadata.get("max_output_tokens") or 16384, 65536)
+            ),
+        }
+
+    def entry(self, alias):
+        entry = self.declarations().get(alias)
+        if entry:
+            return entry
+        provider, separator, name = alias.partition("/")
+        if separator and name and provider in PROVIDERS:
+            return {"model": alias, "api_key_env": PROVIDERS[provider][1]}
+        raise LLMError(f"Unknown model alias '{alias}'. Refresh model settings.")
+
     def require_model(self, alias, stage):
         key = "audio_eligible" if stage in {"pass1", "verification"} else "reasoning_eligible"
-        model = next((m for m in self.discover()["models"] if m["alias"] == alias), None)
+        model = self.describe_model(alias, self.entry(alias))
         if not model or not model[key]:
             raise LLMError(
                 f"Model alias '{alias}' is unavailable or lacks {stage} capabilities. Update the model registry and refresh models."
@@ -139,9 +151,7 @@ class LLMClient:
         return model
 
     def options(self, alias):
-        entry = self.declarations().get(alias)
-        if not entry:
-            raise LLMError(f"Unknown model alias '{alias}'. Refresh model settings.")
+        entry = self.entry(alias)
         credential = self.credential(entry)
         if not credential:
             raise LLMError(

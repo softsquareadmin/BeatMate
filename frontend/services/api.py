@@ -154,7 +154,11 @@ def _route_get(path, params, binary):
     if path == "/dashboard":
         return _get_dashboard(params)
     if path == "/platform/models":
+        if params.get("provider"):
+            return llm.catalog.models(params["provider"], refresh=bool(params.get("refresh", False)))
         return llm.discover(bool(params.get("refresh", False)))
+    if path == "/platform/providers":
+        return llm.catalog.providers()
     if path == "/platform/settings":
         with _db() as db:
             return session_service.platform_settings(db).model_dump()
@@ -616,6 +620,9 @@ def _save_platform_settings(payload):
     settings = PlatformSettings.model_validate(payload)
     llm.require_model(settings.audio_model, "pass1")
     llm.require_model(settings.reasoning_model, "pass2")
+    # Validate credentials without calling inference or persisting secrets.
+    llm.options(settings.audio_model)
+    llm.options(settings.reasoning_model)
     with _db() as db:
         row = db.get(PlatformRow, organization_id())
         if not row:
