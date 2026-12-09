@@ -185,7 +185,7 @@ class Pipeline:
                 )
             del data, messages
             self.stage("validating_evidence")
-            validate_evidence(package, audio.duration_seconds, run.config_snapshot["roles"])
+            validate_evidence(package, run.config_snapshot["roles"])
             with Session(self.engine) as db:
                 fenced(db, self.job_id, self.token)
                 evidence_row = EvidenceRow(
@@ -199,6 +199,7 @@ class Pipeline:
                     model_alias=alias,
                     provider_model=metrics.get("provider_model"),
                     prompt_version=audio_understanding.PROMPT_VERSION,
+                    schema_version="2.0",
                 )
                 db.add(evidence_row)
                 db.flush()
@@ -215,8 +216,6 @@ class Pipeline:
                             session_id=session.id,
                             segment_id=segment.segment_id,
                             speaker_id=segment.speaker_id,
-                            start_seconds=segment.start_seconds,
-                            end_seconds=segment.end_seconds,
                             data=segment.model_dump(),
                         )
                     )

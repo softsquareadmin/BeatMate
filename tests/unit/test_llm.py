@@ -165,6 +165,39 @@ def test_sdk_files_use_provider_key_and_native_reference(sdk_client):
     assert deletion["api_key"] == "TEST-PROVIDER-KEY"
 
 
+@pytest.mark.parametrize(
+    "status, transient, guidance",
+    [
+        (402, False, "https://ai.studio/projects"),
+        (401, False, "API key"),
+        (403, False, "permissions"),
+        (413, False, "smaller recording"),
+        (429, True, "rate limit or quota"),
+        (503, True, "temporarily unavailable"),
+        (400, False, "file-input support"),
+    ],
+)
+def test_file_upload_errors_explain_provider_failure_without_exposing_secrets(
+    sdk_client, monkeypatch, status, transient, guidance
+):
+    error = RuntimeError("Sensitive provider response: TEST-PROVIDER-KEY")
+    error.status_code = status
+
+    def fail_upload(**kwargs):
+        raise error
+
+    monkeypatch.setattr(sdk_client.sdk, "create_file", fail_upload)
+    with pytest.raises(LLMError) as failure:
+        sdk_client.upload_file("audio", b"TEST AUDIO", "wav")
+    assert failure.value.http_status == status
+    assert failure.value.transient is transient
+    assert guidance in str(failure.value)
+    assert "gemini/audio" in str(failure.value)
+    assert f"HTTP {status}" in str(failure.value)
+    assert "TEST-PROVIDER-KEY" not in str(failure.value)
+    assert failure.value.__cause__ is error
+
+
 def test_invalid_output_retains_usage(sdk_client, evidence):
     sdk_client.sdk.response = response(evidence)
     sdk_client.sdk.response["choices"][0]["message"]["content"] = "not JSON"

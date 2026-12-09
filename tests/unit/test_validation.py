@@ -86,20 +86,26 @@ def test_nonapplicable_cannot_receive_full_marks():
 
 
 def test_valid_evidence_and_role_order(evidence, config):
-    validate_evidence(evidence, 1, config.model_dump()["roles"])
+    validate_evidence(evidence, config.model_dump()["roles"])
     assert evidence.speakers[0].identified_role == "Retailer / Shopkeeper"
 
 
-@pytest.mark.parametrize("mutation", ["timestamp", "coverage", "role"])
-def test_evidence_range_and_role_validation(evidence, config, mutation):
-    if mutation == "timestamp":
-        evidence.segments[-1].end_seconds = 9
-    elif mutation == "coverage":
-        evidence.coverage_end_seconds = 20
-    else:
-        evidence.speakers[0].identified_role = "Invented role"
+def test_evidence_role_validation(evidence, config):
+    evidence.speakers[0].identified_role = "Invented role"
     with pytest.raises(AppError):
-        validate_evidence(evidence, 1, config.model_dump()["roles"])
+        validate_evidence(evidence, config.model_dump()["roles"])
+
+
+def test_evidence_has_no_timestamps_and_reads_legacy_packages(evidence):
+    data = evidence.model_dump()
+    data["coverage_end_seconds"] = 999
+    data["segments"][0].update(start_seconds=20, end_seconds=10)
+    restored = EvidencePackage.model_validate(data)
+    assert restored == evidence
+    assert data["coverage_end_seconds"] == 999
+    for field in ("coverage_end_seconds", "start_seconds", "end_seconds"):
+        assert field not in json.dumps(EvidencePackage.model_json_schema())
+        assert field not in json.dumps(restored.model_dump())
 
 
 def test_incomplete_transcript_rejected(evidence):

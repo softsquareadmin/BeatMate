@@ -259,7 +259,8 @@ class LLMClient:
 
     def upload_file(self, alias, data, audio_format):
         options = self.options(alias)
-        provider = options.pop("model").split("/", 1)[0]
+        model = options.pop("model")
+        provider = model.split("/", 1)[0]
         mime = {
             "mp3": "audio/mpeg",
             "wav": "audio/wav",
@@ -277,8 +278,33 @@ class LLMClient:
             file_id = response["id"] if isinstance(response, dict) else response.id
             return json.dumps({"alias": alias, "provider": provider, "id": file_id, "mime_type": mime})
         except Exception as error:
+            status = getattr(error, "status_code", None)
+            transient = status in {408, 429, 500, 502, 503, 504} or type(error).__name__ in {
+                "Timeout",
+                "APIConnectionError",
+            }
+            if status == 402:
+                guidance = (
+                    "Gemini billing requires attention. Check your project's prepaid credits and billing "
+                    "at https://ai.studio/projects, then retry processing."
+                    if provider == "gemini"
+                    else "Check the provider account's credits and billing, then retry processing."
+                )
+            elif status in {401, 403}:
+                guidance = "Check the provider API key and its permissions."
+            elif status == 413:
+                guidance = "The provider rejected the file size. Upload a smaller recording."
+            elif status == 429:
+                guidance = "The provider's rate limit or quota was reached. Check quota and retry shortly."
+            elif transient:
+                guidance = "The provider is temporarily unavailable. Retry processing shortly."
+            else:
+                guidance = "Check provider credentials and file-input support for the selected provider and model."
             raise LLMError(
-                "LiteLLM SDK file upload failed. Verify file-input support for the selected provider and model."
+                f"LiteLLM SDK file upload failed for {model} "
+                f"({type(error).__name__}{', HTTP ' + str(status) if status else ''}). {guidance}",
+                transient,
+                status,
             ) from error
 
     def file_part(self, reference):

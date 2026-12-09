@@ -8,6 +8,37 @@ from backend.app.services.reports import export_json, export_pdf
 from frontend.services import api
 
 
+@pytest.mark.parametrize("legacy", [False, True])
+def test_transcript_viewer_needs_no_timestamps_and_preserves_speech_order(monkeypatch, evidence, legacy):
+    package = evidence.model_dump(mode="json")
+    if legacy:
+        package["coverage_end_seconds"] = 1
+        for segment in package["segments"]:
+            segment.update(start_seconds=0, end_seconds=1)
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("A supplied transcript must not fetch audio or evidence")
+
+    monkeypatch.setattr(api, "get", unexpected)
+    app = AppTest.from_string(
+        "import streamlit as st\nfrom frontend.views.report import _conversation\n"
+        "_conversation('session', 'test:', st.session_state['package'])"
+    )
+    app.session_state["package"] = package
+    app.run()
+    assert not app.exception
+    rows = [m.value for m in app.markdown if 'class="bm-report-speech"' in m.value]
+    assert len(rows) == len(package["segments"])
+    for rendered, segment in zip(rows, package["segments"], strict=True):
+        assert segment["original_text"] in rendered
+        assert "<small>" not in rendered
+    app.radio[0].set_value("English translation").run()
+    assert not app.exception
+    rows = [m.value for m in app.markdown if 'class="bm-report-speech"' in m.value]
+    assert all(segment["translated_text"] in rendered
+               for rendered, segment in zip(rows, package["segments"], strict=True))
+
+
 @pytest.fixture
 def report_payload(config, analysis):
     analysis.findings[0].kind = "explicit"

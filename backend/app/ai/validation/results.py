@@ -3,22 +3,10 @@ from decimal import ROUND_HALF_UP, Decimal
 from backend.app.core.errors import AppError
 
 
-def validate_evidence(package, duration, roles):
+def validate_evidence(package, roles):
     allowed = {r["name"] for r in roles} | {"Unknown", "Other / Unknown"}
     if any(s.identified_role not in allowed for s in package.speakers):
         raise AppError("Pass 1 returned a role outside the configured conversation roles")
-    if any(s.end_seconds > duration + 1 or s.start_seconds >= duration for s in package.segments):
-        raise AppError("Pass 1 returned timestamps outside the recording duration")
-    starts = [s.start_seconds for s in package.segments]
-    if starts != sorted(starts):
-        raise AppError("Transcript segments must be ordered by recording time")
-    if (
-        package.coverage_end_seconds < duration - max(3, duration * 0.02)
-        or package.coverage_end_seconds > duration + 1
-    ):
-        raise AppError(
-            "Pass 1 did not cover the full recording; use a shorter recording or a larger output limit"
-        )
     return package
 
 

@@ -43,8 +43,6 @@ def evidence():
                 {
                     "segment_id": "s1",
                     "speaker_id": "spk1",
-                    "start_seconds": 0,
-                    "end_seconds": 0.5,
                     "original_text": "ரவை வேண்டும்",
                     "translated_text": "I need rava",
                     "detected_language": "Tamil",
@@ -53,8 +51,6 @@ def evidence():
                 {
                     "segment_id": "s2",
                     "speaker_id": "spk2",
-                    "start_seconds": 0.5,
-                    "end_seconds": 1,
                     "original_text": "How many packs?",
                     "translated_text": "How many packs?",
                     "detected_language": "English",
@@ -63,7 +59,6 @@ def evidence():
             ],
             "observations": [],
             "complete": True,
-            "coverage_end_seconds": 1,
             "limitations": [],
         }
     )

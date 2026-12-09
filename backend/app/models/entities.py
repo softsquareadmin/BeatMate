@@ -146,7 +146,7 @@ class EvidenceRow(Identity, Base):
     model_alias: Mapped[str] = mapped_column(String(200))
     provider_model: Mapped[str | None] = mapped_column(String(300))
     prompt_version: Mapped[str] = mapped_column(String(80))
-    schema_version: Mapped[str] = mapped_column(String(20), default="1.0", server_default="1.0")
+    schema_version: Mapped[str] = mapped_column(String(20), default="2.0", server_default="2.0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -163,14 +163,17 @@ class TranscriptRow(Identity, Base):
     __table_args__ = (
         UniqueConstraint("session_id", "segment_id"),
         CheckConstraint(
-            "start_seconds >= 0 AND end_seconds > start_seconds", name="valid_segment_timestamps"
+            "(start_seconds IS NULL AND end_seconds IS NULL) OR "
+            "(start_seconds IS NOT NULL AND end_seconds IS NOT NULL "
+            "AND start_seconds >= 0 AND end_seconds > start_seconds)", name="valid_segment_timestamps"
         ),
     )
     session_id: Mapped[UUID] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
     segment_id: Mapped[str] = mapped_column(String(100))
     speaker_id: Mapped[str] = mapped_column(String(100))
-    start_seconds: Mapped[float] = mapped_column(Float)
-    end_seconds: Mapped[float] = mapped_column(Float)
+    # Retained only for historical rows. New evidence does not generate times.
+    start_seconds: Mapped[float | None] = mapped_column(Float)
+    end_seconds: Mapped[float | None] = mapped_column(Float)
     data: Mapped[dict] = mapped_column(JSONB)
 
 

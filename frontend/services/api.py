@@ -94,6 +94,11 @@ def delete(path, params=None, **_):
 # ── GET routing ───────────────────────────────────────────────────────────────
 
 def _route_get(path, params, binary):
+    if path == "/platform/reasoning-test":
+        from backend.app.services.reasoning_tests import load_input
+
+        with _db() as db:
+            return load_input(db, params.get("session_id", ""))
     if path.startswith("/analytics/"):
         from backend.app.repositories import analytics as analytics_repo
         from backend.app.schemas.analytics import AnalyticsFilters
@@ -168,6 +173,19 @@ def _route_get(path, params, binary):
 # ── POST routing ──────────────────────────────────────────────────────────────
 
 def _route_post(path, json, data, files, headers):
+    if path == "/platform/reasoning-test/save":
+        from backend.app.services.reasoning_tests import save_result
+
+        with _db() as db:
+            return save_result(db, json)
+    if path == "/platform/reasoning-test":
+        from backend.app.services.reasoning_tests import load_input, run_test
+
+        with _db() as db:
+            context = load_input(db, json.get("session_id", ""), json.get("source_run_id"))
+        if context["evidence_id"] != json.get("evidence_id"):
+            raise AppError("The saved evidence changed. Load the conversation again before testing.", 409)
+        return run_test(context, json.get("model_alias", ""))
     if path == "/sessions":
         return _upload_session(data, files, headers)
     if m := re.fullmatch(r"/sessions/([^/]+)/runs/([^/]+)/retry", path):

@@ -8,7 +8,7 @@ For an existing database, run **`database/updates/20261203_business_analysis_v2.
 
 The update adds:
 
-- `conversation_evidence.schema_version`, default `1.0`. The Pass 1 package itself is unchanged.
+- `conversation_evidence.schema_version` identifies the evidence contract. Historical packages use `1.0`; timestamp-free packages use `2.0`. Apply `database/updates/20261209_untimed_evidence.sql` for existing installations.
 - `analysis_runs.analysis_schema_version`, `analysis_policy_version`, `analysis_policy_snapshot`, `presentation_policy_version`.
 - Nullable `analysis_runs.visit_outcome`, `products_discussed_count`, `products_accepted_count`; existing `overall_score` remains the weighted percentage.
 - A partial visit-outcome index for completed runs.
@@ -17,7 +17,7 @@ New fields on old runs stay null; old data is not backfilled with invented struc
 
 ## Processing contract
 
-1. The original audio remains private in Supabase Storage. The configured audio-capable model receives it through the existing inline or provider-file transport. Its prompt, `EvidencePackage` schema, role identification, timestamps, original text, English translation, completeness checks and independent persistence are unchanged. Original audio is not included in Pass 2.
+1. The original audio remains private in Supabase Storage. The configured audio-capable model receives it through the existing inline or provider-file transport. The timestamp-free `audio-v2` prompt and evidence `2.0` schema preserve speaker roles, original text, English translation, uncertainty and conversation order. The completeness flag and role/reference checks remain; timestamp-based coverage checks have been removed. Historical packages are accepted without forwarding their time fields to Pass 2. Original audio is not included in Pass 2.
 2. Pass 2 receives the **stored validated Pass 1 package**, session metadata, configuration objective and roles, the ten backend topics, every evaluation criterion and five-band rubric, backend classifications, company context, product catalogue and date/territory-filtered schemes. Catalogue records now include their persistent IDs for reliable references. Repeated rubric descriptions are sent once with per-criterion references. Empty/irrelevant configuration fields and generic response-type flags are omitted.
 3. `business-v4` asks for one typed `BusinessAnalysisResponse` (`schema_version: "2.0"`) in one normal reasoning request. Retries remain owned by the persistent worker. There are no separate section/topic requests. Provider JSON/Pydantic validation remains active; cross-record validation runs before persistence. Usage entries retain provider metrics, request duration, retries and failure details. Cross-record validation failures are recorded as failed usage, not successful analyses.
 4. Python validates references, canonicalizes compatible duplicate products and derives metrics. A single completion transaction persists JSONB, evaluation rows, summary columns and completed status. Reanalysis creates a new run and reuses the existing independent Pass 1 package.

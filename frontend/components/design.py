@@ -18,6 +18,7 @@ ADMIN_NAV = [
     "Configurations",
     "Business Knowledge",
     "Platform Administration",
+    "Model Test",
     "Recent Sessions",
     "Analytics",
     "Usage",

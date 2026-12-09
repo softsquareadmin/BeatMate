@@ -1,0 +1,133 @@
+import copy
+
+from streamlit.testing.v1 import AppTest
+
+from frontend.services import api
+
+
+def test_admin_load_and_model_switch_do_not_infer_until_test(monkeypatch):
+    context = {
+        "session_id": "saved-session", "session_name": "Saved visit", "source_run_id": "source-run",
+        "evidence_id": "saved-evidence", "package": {"segments": [{"original_text": "TEST speech"}]},
+    }
+    calls = []
+
+    def get(path, params=None):
+        if path == "/platform/reasoning-test":
+            assert params == {"session_id": "saved-session"}
+            return copy.deepcopy(context)
+        if path == "/platform/settings":
+            return {"reasoning_model": "anthropic/test"}
+        if path == "/platform/providers":
+            return [{"id": p, "display_name": p} for p in ["anthropic", "openai"]]
+        if path == "/platform/models":
+            p = params["provider"]
+            return {"models": [{"alias": p + "/test", "display_name": p + " Test",
+                                "reasoning_eligible": True, "credential_configured": True}]}
+        raise AssertionError(path)
+
+    def post(path, json):
+        assert path == "/platform/reasoning-test"
+        calls.append(copy.deepcopy(json))
+        return {**json, "status": "validation_failed", "error": "Missing criterion", "elapsed_seconds": 1.0,
+                "output": {"evaluations": []}, "metrics": {"input_tokens": 120, "output_tokens": 40}}
+
+    monkeypatch.setattr(api, "get", get)
+    monkeypatch.setattr(api, "post", post)
+    app = AppTest.from_string(
+        "import streamlit as st\nst.session_state['role'] = 'admin'\n"
+        "from frontend.views.reasoning_test import render\nrender()"
+    ).run()
+    assert not app.exception
+    assert not app.selectbox
+    app.text_input[0].set_value("saved-session")
+    next(b for b in app.button if b.label == "Load conversation").click().run()
+    assert not app.exception
+    assert not calls
+    assert app.selectbox(key="reasoning_test_model:anthropic").value == "anthropic/test"
+    app.selectbox(key="reasoning_test_provider").set_value("openai").run()
+    app.selectbox(key="reasoning_test_model:openai").set_value("openai/test").run()
+    assert not calls
+    next(b for b in app.button if b.label == "Test").click().run()
+    assert not app.exception
+    assert calls == [{"session_id": "saved-session", "source_run_id": "source-run",
+                      "evidence_id": "saved-evidence", "model_alias": "openai/test"}]
+    assert app.session_state["reasoning_test_results"][0]["output"] == {"evaluations": []}
+    assert any(e.value == "Missing criterion" for e in app.error)
+    app.run()
+    assert len(calls) == 1  # Reruns never submit another billable request.
+
+
+def test_non_admin_cannot_open_model_test(monkeypatch):
+    def unexpected(*args, **kwargs):
+        raise AssertionError("No database or provider access for non-admin view")
+
+    monkeypatch.setattr(api, "get", unexpected)
+    monkeypatch.setattr(api, "post", unexpected)
+    app = AppTest.from_string("from frontend.views.reasoning_test import render\nrender()").run()
+    assert not app.exception
+    assert any("Sign in as Admin" in e.value for e in app.error)
+    assert not app.button
+
+
+def test_missing_evidence_blocks_test_button(monkeypatch):
+    def get(*args, **kwargs):
+        raise api.APIError("This session has no saved first-pass evidence. No model was called.")
+
+    monkeypatch.setattr(api, "get", get)
+    app = AppTest.from_string(
+        "import streamlit as st\nst.session_state['role'] = 'admin'\n"
+        "from frontend.views.reasoning_test import render\nrender()"
+    ).run()
+    app.text_input[0].set_value("session-without-evidence")
+    next(b for b in app.button if b.label == "Load conversation").click().run()
+    assert not app.exception
+    assert any("no saved first-pass evidence" in e.value for e in app.error)
+    assert not any(b.label == "Test" for b in app.button)
+
+
+def test_formatted_preview_and_save_are_explicit_and_survive_reruns(monkeypatch, config, evidence, business_analysis):
+    from backend.app.core.analysis_policy import analysis_policy
+    from backend.app.services.reasoning_tests import run_test
+    from tests.unit.test_reasoning_tests import ReasoningOnlyClient
+
+    context = {
+        "session_id": "source-session", "source_run_id": "source-run", "evidence_id": "evidence",
+        "config": config.model_dump(mode="json"), "policy": analysis_policy(),
+        "knowledge": {"company": {}, "products": [], "schemes": []},
+        "metadata": {"store": "Test Store", "salesperson": "Test Rep", "recording_date": "2026-12-09"},
+        "package": evidence.model_dump(mode="json"),
+    }
+    result = run_test(context, "test/reasoning", ReasoningOnlyClient(business_analysis))
+    assert result["status"] == "passed"
+    calls = []
+
+    def unexpected_get(*args, **kwargs):
+        raise AssertionError("Preview must not fetch a persisted report or call a model")
+
+    def save(path, json):
+        assert path == "/platform/reasoning-test/save"
+        assert json["context"] == context
+        calls.append(path)
+        return {"session_id": "new-session", "run_id": "new-run"}
+
+    monkeypatch.setattr(api, "get", unexpected_get)
+    monkeypatch.setattr(api, "post", save)
+    app = AppTest.from_string("from frontend.views.reasoning_test import render\nrender()")
+    app.session_state["role"] = "admin"
+    app.session_state["reasoning_test_results"] = [result]
+    app.run()
+    assert not app.exception
+    assert not calls
+    assert any("Store Visit Intelligence" in m.value for m in app.markdown)
+    sections = next(r for r in app.radio if r.label == "Report section")
+    sections.set_value("products").run()
+    assert not app.exception
+    assert not calls
+    next(b for b in app.button if b.label == "Save session").click().run()
+    assert not app.exception
+    assert calls == ["/platform/reasoning-test/save"]
+    assert any("new-session" in s.value for s in app.success)
+    app.run()
+    assert not any(b.label == "Save session" for b in app.button)
+    assert len(calls) == 1

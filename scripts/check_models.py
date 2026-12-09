@@ -59,7 +59,7 @@ def main():
     finally:
         if file_id:
             llm.delete_file(file_id)
-    validate_evidence(package, info["duration_seconds"], config["roles"])
+    validate_evidence(package, config["roles"])
     print("PASS: native audio + structured response + evidence validation.")
     print("Actual provider model:", metrics["provider_model"])
     print("Segments:", len(package.segments), "Languages:", package.detected_languages)

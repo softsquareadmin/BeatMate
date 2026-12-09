@@ -15,18 +15,17 @@ class Speaker(StrictModel):
 class Segment(StrictModel):
     segment_id: str = Field(min_length=1)
     speaker_id: str = Field(min_length=1)
-    start_seconds: float = Field(ge=0)
-    end_seconds: float = Field(gt=0)
     original_text: str
     translated_text: str
     detected_language: str
     uncertainty_notes: str
 
-    @model_validator(mode="after")
-    def times(self):
-        if self.end_seconds <= self.start_seconds:
-            raise ValueError("Segment end must follow its start")
-        return self
+    @model_validator(mode="before")
+    @classmethod
+    def read_legacy_timestamps(cls, value):
+        if isinstance(value, dict):
+            return {k: v for k, v in value.items() if k not in {"start_seconds", "end_seconds"}}
+        return value
 
 
 class AudioObservation(StrictModel):
@@ -42,8 +41,14 @@ class EvidencePackage(StrictModel):
     segments: list[Segment] = Field(min_length=1)
     observations: list[AudioObservation]
     complete: bool
-    coverage_end_seconds: float = Field(ge=0)
     limitations: list[str]
+
+    @model_validator(mode="before")
+    @classmethod
+    def read_legacy_coverage(cls, value):
+        if isinstance(value, dict):
+            return {k: v for k, v in value.items() if k != "coverage_end_seconds"}
+        return value
 
     @model_validator(mode="after")
     def references(self):

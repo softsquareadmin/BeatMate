@@ -178,7 +178,7 @@ CREATE TABLE IF NOT EXISTS conversation_evidence (
 	model_alias VARCHAR(200) NOT NULL, 
 	provider_model VARCHAR(300), 
 	prompt_version VARCHAR(80) NOT NULL, 
-	schema_version VARCHAR(20) DEFAULT '1.0' NOT NULL,
+	schema_version VARCHAR(20) DEFAULT '2.0' NOT NULL,
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	id UUID DEFAULT gen_random_uuid() NOT NULL, 
 	PRIMARY KEY (id), 
@@ -216,13 +216,13 @@ CREATE TABLE IF NOT EXISTS transcript_segments (
 	session_id UUID NOT NULL, 
 	segment_id VARCHAR(100) NOT NULL, 
 	speaker_id VARCHAR(100) NOT NULL, 
-	start_seconds FLOAT NOT NULL, 
-	end_seconds FLOAT NOT NULL, 
+	start_seconds FLOAT,
+	end_seconds FLOAT,
 	data JSONB NOT NULL, 
 	id UUID DEFAULT gen_random_uuid() NOT NULL, 
 	PRIMARY KEY (id), 
 	UNIQUE (session_id, segment_id), 
-	CONSTRAINT valid_segment_timestamps CHECK (start_seconds >= 0 AND end_seconds > start_seconds), 
+	CONSTRAINT valid_segment_timestamps CHECK ((start_seconds IS NULL AND end_seconds IS NULL) OR (start_seconds IS NOT NULL AND end_seconds IS NOT NULL AND start_seconds >= 0 AND end_seconds > start_seconds)),
 	FOREIGN KEY(session_id) REFERENCES sessions (id) ON DELETE CASCADE
 )
 
