@@ -4,6 +4,8 @@ from pydantic import Field, model_validator
 
 from backend.app.schemas.configuration import StrictModel
 
+EVIDENCE_SCHEMA_VERSION = "3.0"
+
 
 class Speaker(StrictModel):
     speaker_id: str = Field(min_length=1)
@@ -15,15 +17,21 @@ class Speaker(StrictModel):
 class Segment(StrictModel):
     segment_id: str = Field(min_length=1)
     speaker_id: str = Field(min_length=1)
-    original_text: str
-    translated_text: str
+    translated_text: str = Field(description="Complete faithful English rendering of this speaker turn.")
+    original_excerpt: str | None = Field(
+        description="Short original-language quote only for an unclear phrase or uncertain product name; otherwise null."
+    )
     detected_language: str
     uncertainty_notes: str
 
     @model_validator(mode="before")
     @classmethod
-    def read_legacy_timestamps(cls, value):
+    def read_legacy_segment(cls, value):
         if isinstance(value, dict):
+            value = dict(value)
+            original = value.pop("original_text", None)
+            if "original_excerpt" not in value and original is not None:
+                value["original_excerpt"] = original if value.get("uncertainty_notes") else None
             return {k: v for k, v in value.items() if k not in {"start_seconds", "end_seconds"}}
         return value
 

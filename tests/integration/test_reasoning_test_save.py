@@ -23,7 +23,7 @@ from tests.integration.test_persistence_pipeline import TestModeLLM, TestModeSto
 pytestmark = pytest.mark.integration
 
 
-def generated_test(db, pg_engine, config, wav_bytes, evidence, business_analysis, monkeypatch):
+def generated_test(db, pg_engine, config, wav_bytes, evidence, business_analysis, monkeypatch, corrected=False):
     TestModeStorage.objects.clear()
     session, _, _ = prepare(db, config, wav_bytes, monkeypatch)
     client = TestModeLLM(evidence, business_analysis)
@@ -34,17 +34,24 @@ def generated_test(db, pg_engine, config, wav_bytes, evidence, business_analysis
         def options(self, alias):
             return {}
 
+        def complete(self, *args):
+            output, metrics = super().complete(*args)
+            if corrected and len(self.calls) == 1:
+                output.evaluations = []
+            return output, metrics
+
     replay_client = ReplayClient(evidence, business_analysis)
     result = reasoning_tests.run_test(context, "test/reasoning", replay_client)
     assert result["status"] == "passed"
-    assert replay_client.calls == ["pass2"]
+    assert replay_client.calls == ["pass2"] * (2 if corrected else 1)
     return result
 
 
+@pytest.mark.parametrize("corrected", [False, True])
 def test_save_creates_independent_session_once_and_preserves_frozen_configuration(
-    db, pg_engine, config, wav_bytes, evidence, business_analysis, monkeypatch
+    db, pg_engine, config, wav_bytes, evidence, business_analysis, monkeypatch, corrected
 ):
-    result = generated_test(db, pg_engine, config, wav_bytes, evidence, business_analysis, monkeypatch)
+    result = generated_test(db, pg_engine, config, wav_bytes, evidence, business_analysis, monkeypatch, corrected)
     source_id = UUID(result["session_id"])
     source_run_id = UUID(result["source_run_id"])
     original_report = deepcopy(report_data(db, source_id, source_run_id))
@@ -72,7 +79,10 @@ def test_save_creates_independent_session_once_and_preserves_frozen_configuratio
     assert db.scalar(select(func.count()).select_from(EvidenceRow)) == 2
     assert all(row.start_seconds is None and row.end_seconds is None
                for row in db.scalars(select(TranscriptRow).where(TranscriptRow.session_id == UUID(saved["session_id"]))))
-    assert [u.stage for u in db.scalars(select(AIUsage).where(AIUsage.run_id == run.id))] == ["pass2"]
+    usage = list(db.scalars(select(AIUsage).where(AIUsage.run_id == run.id).order_by(AIUsage.retry_count)))
+    assert [u.stage for u in usage] == ["pass2"] * (2 if corrected else 1)
+    assert [u.status for u in usage] == (["failed", "completed"] if corrected else ["completed"])
+    assert [u.retry_count for u in usage] == list(range(len(usage)))
     sessions.delete_session(db, source_id)
     assert TestModeStorage.objects[(audio.bucket, audio.object_path)] == wav_bytes
     assert report_data(db, UUID(saved["session_id"]), run.id)["analysis"] == result["report"]["analysis"]

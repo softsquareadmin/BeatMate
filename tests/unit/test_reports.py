@@ -15,6 +15,10 @@ def test_transcript_viewer_needs_no_timestamps_and_preserves_speech_order(monkey
         package["coverage_end_seconds"] = 1
         for segment in package["segments"]:
             segment.update(start_seconds=0, end_seconds=1)
+            segment["original_text"] = "Saved original " + segment["segment_id"]
+    else:
+        package["segments"][0]["original_excerpt"] = "ரவை"
+        package["segments"][0]["uncertainty_notes"] = "Product name is uncertain."
 
     def unexpected(*args, **kwargs):
         raise AssertionError("A supplied transcript must not fetch audio or evidence")
@@ -30,13 +34,18 @@ def test_transcript_viewer_needs_no_timestamps_and_preserves_speech_order(monkey
     rows = [m.value for m in app.markdown if 'class="bm-report-speech"' in m.value]
     assert len(rows) == len(package["segments"])
     for rendered, segment in zip(rows, package["segments"], strict=True):
-        assert segment["original_text"] in rendered
+        assert segment["translated_text"] in rendered
         assert "<small>" not in rendered
-    app.radio[0].set_value("English translation").run()
-    assert not app.exception
-    rows = [m.value for m in app.markdown if 'class="bm-report-speech"' in m.value]
-    assert all(segment["translated_text"] in rendered
-               for rendered, segment in zip(rows, package["segments"], strict=True))
+    if legacy:
+        app.radio[0].set_value("Original").run()
+        assert not app.exception
+        rows = [m.value for m in app.markdown if 'class="bm-report-speech"' in m.value]
+        assert all(segment["original_text"] in rendered
+                   for rendered, segment in zip(rows, package["segments"], strict=True))
+    else:
+        assert not app.radio
+        assert any("ரவை" in c.value for c in app.caption)
+        assert any("Product name is uncertain." in c.value for c in app.caption)
 
 
 @pytest.fixture

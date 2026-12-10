@@ -446,19 +446,30 @@ def _conversation(session_id, key, package=None):
         st.session_state[key + "playback"] = playback["url"]
     if key + "playback" in st.session_state:
         st.audio(st.session_state[key + "playback"])
-    language = st.radio(
-        "Transcript language",
-        ["Original", "English translation"],
-        horizontal=True,
-        key=key + "transcript_language",
-    )
+    legacy_original = any(s.get("original_text") for s in package["segments"])
+    language = "English translation"
+    if legacy_original:
+        language = st.radio(
+            "Transcript language", ["English translation", "Original"],
+            horizontal=True, key=key + "transcript_language",
+        )
+    else:
+        st.caption("English transcript. Original wording appears only where interpretation is uncertain.")
     speakers = {s["speaker_id"]: s for s in package["speakers"]}
     for segment in package["segments"]:
         speaker = speakers[segment["speaker_id"]]
+        speech = segment["translated_text"]
+        if language == "Original":
+            speech = segment.get("original_text") or speech
         st.markdown(
-            f'<div class="bm-report-speech"><div><strong>{text(speaker["identified_role"])}</strong></div><p>{text(segment["original_text"] if language == "Original" else segment["translated_text"])}</p></div>',
+            f'<div class="bm-report-speech"><div><strong>{text(speaker["identified_role"])}</strong></div><p>{text(speech)}</p></div>',
             unsafe_allow_html=True,
         )
+        excerpt = segment.get("original_excerpt")
+        if language != "Original" and excerpt:
+            st.caption("Original wording: " + excerpt)
+        if segment.get("uncertainty_notes"):
+            st.caption("Uncertainty: " + segment["uncertainty_notes"])
 
 
 @st.dialog("Recording & transcript", width="large")

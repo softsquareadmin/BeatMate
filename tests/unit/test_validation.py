@@ -115,6 +115,37 @@ def test_incomplete_transcript_rejected(evidence):
         EvidencePackage.model_validate(data)
 
 
+def test_english_evidence_keeps_only_uncertain_source_excerpts(evidence, config):
+    from backend.app.ai.prompts.business_analysis import messages
+
+    data = evidence.model_dump()
+    data["segments"][0].update(original_excerpt="ரவை", uncertainty_notes="Uncertain product name.")
+    restored = EvidencePackage.model_validate(data)
+    inputs = json.loads(messages(config.model_dump(), restored.model_dump(), {}, {})[1]["content"].split("\n", 1)[1])
+    segments = inputs["conversation_evidence"]["segments"]
+    assert segments[0]["original_excerpt"] == "ரவை"
+    assert segments[0]["uncertainty_notes"] == "Uncertain product name."
+    assert "original_excerpt" not in segments[1]
+    assert [s["translated_text"] for s in segments] == [s.translated_text for s in evidence.segments]
+    assert [s["speaker_id"] for s in segments] == [s.speaker_id for s in evidence.segments]
+    assert "original_text" not in json.dumps(inputs)
+    schema = EvidencePackage.model_json_schema()["$defs"]["Segment"]
+    assert "original_text" not in schema["properties"]
+    assert "original_excerpt" in schema["required"]
+
+
+def test_legacy_bilingual_evidence_is_compacted_without_changing_saved_input(evidence):
+    data = evidence.model_dump()
+    for segment in data["segments"]:
+        segment.pop("original_excerpt")
+        segment["original_text"] = "Saved original speech"
+    data["segments"][1]["uncertainty_notes"] = "Unclear product wording."
+    restored = EvidencePackage.model_validate(data)
+    assert restored.segments[0].original_excerpt is None
+    assert restored.segments[1].original_excerpt == "Saved original speech"
+    assert data["segments"][0]["original_text"] == "Saved original speech"
+
+
 def test_findings_and_scores_do_not_require_citations(analysis, config):
     # This test exercises the legacy findings contract.
     for module in config.modules:

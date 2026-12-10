@@ -65,7 +65,7 @@ def test_ten_topics_eight_separate_criteria_and_compact_prompt(config, evidence)
     assert len(inputs["rubric_sets"]) == 1
     assert len(inputs["criteria"]) == 8
     assert all(c["rubric_set_id"] == "R1" and "condition" not in c for c in inputs["criteria"])
-    assert inputs["conversation_evidence"] == evidence.model_dump()
+    assert inputs["conversation_evidence"] == evidence.model_dump(exclude_none=True)
     assert "input_audio" not in str(payload)
     assert "segment_ids" not in BusinessAnalysisResponse.model_json_schema()["properties"]
 
@@ -264,7 +264,9 @@ def test_report_tabs_filters_and_show_more_use_cached_payload(structured_report,
     assert len(app.get("dialog")) == 1
     assert not any(item.label == "Recording & transcript" for item in app.expander)
     assert paths[-1] == "/sessions/session/conversation"
-    app.radio(key="report:run:transcript_language").set_value("English translation").run()
+    assert not any(r.key == "report:run:transcript_language" for r in app.radio)
+    assert any("English transcript" in c.value for c in app.caption)
+    app.run()
     assert paths.count("/sessions/session/conversation") == 1
     assert not any(path.endswith("/audio") for path in paths)
 

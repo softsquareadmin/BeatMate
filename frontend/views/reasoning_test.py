@@ -2,6 +2,7 @@ import json
 
 import streamlit as st
 
+from backend.app.ai.orchestration.corrections import MAX_VALIDATION_RETRIES
 from frontend.components.design import title
 from frontend.services import api
 from frontend.views.platform import _saved_provider, reasoning_effort_select
@@ -58,7 +59,11 @@ def render():
             settings.get("reasoning_effort") if model == current else None,
             key=f"reasoning_test_effort:{model}",
         )
-        st.caption("Each Test makes one billable reasoning request. Results stay temporary until you click Save session.")
+        st.caption(
+            f"Each Test makes one billable reasoning request and up to {MAX_VALIDATION_RETRIES} "
+            "automatic correction requests if business validation fails. "
+            "Results stay temporary until you click Save session."
+        )
         if st.button("Test", type="primary", disabled=not model):
             try:
                 with st.spinner("Generating second-pass response…"):
@@ -86,6 +91,15 @@ def render():
             with st.expander(f"{result['model_alias']} · {result['status']} · Test {len(history) - index}", expanded=index == 0):
                 if result["error"]:
                     st.error(result["error"])
+                attempts = result.get("attempts", [])
+                if len(attempts) > 1:
+                    with st.expander("Validation correction attempts"):
+                        st.dataframe([{
+                            "Attempt": i + 1, "Status": a["status"], "Error": a.get("error"),
+                            "Input tokens": a["metrics"].get("input_tokens"),
+                            "Output tokens": a["metrics"].get("output_tokens"),
+                            "Cost (USD)": a["metrics"].get("cost"),
+                        } for i, a in enumerate(attempts)], hide_index=True, use_container_width=True)
                 if result.get("report"):
                     test_id = result["test_id"]
                     if result.get("saved_session"):

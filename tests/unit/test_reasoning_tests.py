@@ -56,15 +56,59 @@ def test_replay_calls_only_second_model_and_preserves_context(replay, business_a
     assert replay == before
 
 
-def test_validation_failure_retains_output_and_does_not_retry(replay, business_analysis):
+def test_validation_failure_retains_output_and_stops_at_retry_limit(replay, business_analysis):
     business_analysis.evaluations = []
     client = ReasoningOnlyClient(business_analysis)
     result = reasoning_tests.run_test(replay, "openai/test", client)
     assert result["status"] == "validation_failed"
     assert "every configured criterion" in result["error"]
     assert result["output"]["evaluations"] == []
-    assert result["metrics"]["output_tokens"] == 45
-    assert len(client.calls) == 1
+    assert result["metrics"]["output_tokens"] == 45 * 3
+    assert result["metrics"]["input_tokens"] == 123 * 3
+    assert result["metrics"]["cost"] == 0.03
+    assert len(client.calls) == len(result["attempts"]) == 3
+    assert all(a["status"] == "validation_failed" for a in result["attempts"])
+    assert all(a["output"]["evaluations"] == [] for a in result["attempts"])
+
+
+def test_validation_error_is_corrected_before_returning_report(replay, business_analysis):
+    import copy
+
+    invalid = copy.deepcopy(business_analysis)
+    invalid.evaluations = []
+
+    class Client(ReasoningOnlyClient):
+        def complete(self, *args):
+            self.output = invalid if not self.calls else business_analysis
+            return super().complete(*args)
+
+    result = reasoning_tests.run_test(replay, "openai/test", Client(None))
+    assert result["status"] == "passed" and result["error"] is None
+    assert result["report"]
+    assert [a["status"] for a in result["attempts"]] == ["validation_failed", "passed"]
+    request = result["request"]["messages"]
+    assert request[-2]["role"] == "assistant" and '"evaluations": []' in request[-2]["content"]
+    assert "every configured criterion" in request[-1]["content"]
+    assert result["metrics"]["output_tokens"] == 90
+    assert result["metrics"]["cost"] == 0.02
+
+
+def test_failed_correction_preserves_prior_usage_and_does_not_retry_provider_error(replay, business_analysis):
+    business_analysis.evaluations = []
+
+    class Client(ReasoningOnlyClient):
+        def complete(self, *args):
+            if self.calls:
+                self.calls.append(args)
+                raise LLMError("Output limit reached")
+            return super().complete(*args)
+
+    result = reasoning_tests.run_test(replay, "openai/test", Client(business_analysis))
+    assert result["status"] == "failed"
+    assert result["error"] == "Output limit reached"
+    assert len(result["attempts"]) == 2
+    assert result["attempts"][0]["metrics"]["cost"] == 0.01
+    assert result["metrics"]["cost"] is None  # Missing usage is never reported as zero.
 
 
 def test_provider_failure_is_reported_without_a_retry(replay):

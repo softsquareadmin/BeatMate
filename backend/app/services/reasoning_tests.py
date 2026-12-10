@@ -9,6 +9,12 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import select, text
 
+from backend.app.ai.orchestration.corrections import (
+    MAX_VALIDATION_RETRIES,
+    combined_metrics,
+    correction_messages,
+    validate_response,
+)
 from backend.app.ai.prompts import business_analysis
 from backend.app.ai.validation.business import validate_business
 from backend.app.core.analysis_policy import analysis_policy
@@ -30,7 +36,7 @@ from backend.app.models.entities import (
 from backend.app.repositories.common import organization_id, owned
 from backend.app.schemas.business_analysis import BusinessAnalysisResponse
 from backend.app.schemas.configuration import Configuration
-from backend.app.schemas.evidence import EvidencePackage
+from backend.app.schemas.evidence import EVIDENCE_SCHEMA_VERSION, EvidencePackage
 from backend.app.services.business_report import business_metrics
 from backend.app.services.report_presentation import report_presentation
 
@@ -105,26 +111,50 @@ def run_test(context, model_alias, client=None, reasoning_effort=None):
         "metrics": {},
         "error": None,
     }
+    result["attempts"] = []
     started = time.monotonic()
-    try:
-        options = {"reasoning_effort": reasoning_effort} if reasoning_effort is not None else {}
-        output, metrics = client.complete(
-            model_alias, messages, BusinessAnalysisResponse, model["max_output_tokens"], **options
-        )
-        result["output"] = output.model_dump(mode="json")
-        result["metrics"] = metrics
+    original_messages = messages
+    for correction in range(MAX_VALIDATION_RETRIES + 1):
+        request = {
+            "messages": copy.deepcopy(messages), "schema": BusinessAnalysisResponse.model_json_schema(),
+            "max_output_tokens": model["max_output_tokens"],
+            "reasoning_effort": reasoning_effort or model.get("default_reasoning_effort"),
+        }
+        result["request"] = request
+        attempt = {"request": request, "output": None, "metrics": {}, "status": "failed", "error": None}
+        result["attempts"].append(attempt)
+        attempt_started = time.monotonic()
         try:
-            # Validation can canonicalize records; keep the exact typed model
-            # response available for debugging even when validation fails.
-            validated = validate_business(copy.deepcopy(output), config, context["knowledge"])
+            options = {"reasoning_effort": reasoning_effort} if reasoning_effort is not None else {}
+            output, metrics = client.complete(
+                model_alias, messages, BusinessAnalysisResponse, model["max_output_tokens"], **options
+            )
+            attempt["output"] = output.model_dump(mode="json")
+            attempt["metrics"] = copy.deepcopy(metrics)
+            try:
+                validated = validate_response(output, config, context["knowledge"])
+            except AppError as error:
+                attempt["status"] = "validation_failed"
+                attempt["error"] = error.message
+                attempt["metrics"]["details"] = {
+                    **attempt["metrics"].get("details", {}), "validation_failure": True,
+                }
+                if correction < MAX_VALIDATION_RETRIES:
+                    messages = correction_messages(original_messages, attempt["output"], error)
+                    continue
+                break
             result["report"] = preview_report(context, validated)
-            result["status"] = "passed"
-        except AppError as error:
-            result["status"] = "validation_failed"
-            result["error"] = error.message
-    except LLMError as error:
-        result["error"] = error.message
-        result["metrics"] = error.metrics
+            attempt["status"] = "passed"
+            break
+        except LLMError as error:
+            attempt["error"] = error.message
+            attempt["metrics"] = copy.deepcopy(error.metrics)
+            break
+        finally:
+            attempt["duration_seconds"] = time.monotonic() - attempt_started
+    last = result["attempts"][-1]
+    result.update(status=last["status"], error=last["error"], output=last["output"])
+    result["metrics"] = combined_metrics(result["attempts"])
     result["elapsed_seconds"] = round(time.monotonic() - started, 2)
     return result
 
@@ -191,7 +221,7 @@ def save_result(db, result, storage_factory=Storage):
         id=evidence_id, session_id=new_id, package=package.model_dump(mode="json"),
         input_snapshot=copy.deepcopy(original_evidence.input_snapshot), model_alias=original_evidence.model_alias,
         provider_model=original_evidence.provider_model, prompt_version=original_evidence.prompt_version,
-        schema_version="2.0",
+        schema_version=EVIDENCE_SCHEMA_VERSION,
     ))
     for speaker in package.speakers:
         db.add(SpeakerRow(session_id=new_id, speaker_id=speaker.speaker_id, data=speaker.model_dump()))
@@ -228,14 +258,20 @@ def save_result(db, result, storage_factory=Storage):
         db.add(EvaluationRow(run_id=run_id, criterion_id=evaluation.criterion_id,
                              applicability=evaluation.applicability, score=evaluation.score,
                              weight=weights[evaluation.criterion_id], data=evaluation.model_dump()))
-    usage = result["metrics"]
-    db.add(AIUsage(
-        session_id=new_id, run_id=run_id, stage="pass2", model_alias=result["model_alias"],
-        provider_model=usage.get("provider_model"), input_tokens=usage.get("input_tokens"),
-        output_tokens=usage.get("output_tokens"), cost=usage.get("cost"),
-        duration_seconds=result["elapsed_seconds"], retry_count=0, status="completed",
-        details={**usage.get("details", {}), "model_test": provenance},
-    ))
+    attempts = result.get("attempts") or [{
+        "metrics": result["metrics"], "duration_seconds": result["elapsed_seconds"],
+        "status": "passed", "error": None,
+    }]
+    for index, attempt in enumerate(attempts):
+        usage = attempt["metrics"]
+        db.add(AIUsage(
+            session_id=new_id, run_id=run_id, stage="pass2", model_alias=result["model_alias"],
+            provider_model=usage.get("provider_model"), input_tokens=usage.get("input_tokens"),
+            output_tokens=usage.get("output_tokens"), cost=usage.get("cost"),
+            duration_seconds=attempt["duration_seconds"], retry_count=index,
+            status="completed" if attempt["status"] == "passed" else "failed", error=attempt.get("error"),
+            details={**usage.get("details", {}), "model_test": provenance},
+        ))
     # Give the new session its own object so deleting either session cannot
     # delete the other's audio. This I/O happens only on explicit Save session.
     new_path = f"{source.organization_id}/{new_id}/original/recording{Path(audio.original_filename).suffix.lower()}"

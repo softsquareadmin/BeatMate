@@ -37,7 +37,7 @@ def test_admin_load_and_model_switch_do_not_infer_until_test(monkeypatch):
     monkeypatch.setattr(api, "post", post)
     app = AppTest.from_string(
         "import streamlit as st\nst.session_state['role'] = 'admin'\n"
-        "from frontend.views.reasoning_test import render\nrender()"
+        "from frontend.views.reasoning_test import render\nrender()", default_timeout=10,
     ).run()
     assert not app.exception
     assert not app.selectbox
@@ -102,8 +102,18 @@ def test_formatted_preview_and_save_are_explicit_and_survive_reruns(monkeypatch,
         "metadata": {"store": "Test Store", "salesperson": "Test Rep", "recording_date": "2026-12-09"},
         "package": evidence.model_dump(mode="json"),
     }
-    result = run_test(context, "test/reasoning", ReasoningOnlyClient(business_analysis))
+    invalid = copy.deepcopy(business_analysis)
+    invalid.evaluations = []
+
+    class RepairClient(ReasoningOnlyClient):
+        def complete(self, *args):
+            self.output = invalid if not self.calls else business_analysis
+            return super().complete(*args)
+
+    client = RepairClient(None)
+    result = run_test(context, "test/reasoning", client)
     assert result["status"] == "passed"
+    assert len(client.calls) == 2
     calls = []
 
     def unexpected_get(*args, **kwargs):
@@ -123,6 +133,10 @@ def test_formatted_preview_and_save_are_explicit_and_survive_reruns(monkeypatch,
     app.run()
     assert not app.exception
     assert not calls
+    assert not app.error
+    assert any(e.label == "Validation correction attempts" for e in app.expander)
+    attempt_table = next(d.value for d in app.dataframe if "Attempt" in d.value.columns)
+    assert list(attempt_table["Status"]) == ["validation_failed", "passed"]
     assert any("Store Visit Intelligence" in m.value for m in app.markdown)
     sections = next(r for r in app.radio if r.label == "Report section")
     sections.set_value("products").run()
@@ -135,3 +149,4 @@ def test_formatted_preview_and_save_are_explicit_and_survive_reruns(monkeypatch,
     app.run()
     assert not any(b.label == "Save session" for b in app.button)
     assert len(calls) == 1
+    assert len(client.calls) == 2  # Preview/save/rerun cannot trigger more inference.

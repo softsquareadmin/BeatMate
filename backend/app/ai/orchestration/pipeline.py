@@ -7,8 +7,12 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.ai.orchestration.corrections import (
+    MAX_VALIDATION_RETRIES,
+    correction_messages,
+    validate_response,
+)
 from backend.app.ai.prompts import audio_understanding, business_analysis
-from backend.app.ai.validation.business import DuplicateProductConflict, validate_business
 from backend.app.ai.validation.results import validate_evidence
 from backend.app.core.analysis_policy import analysis_policy
 from backend.app.core.errors import AppError, LeaseLost
@@ -30,7 +34,7 @@ from backend.app.models.entities import (
 from backend.app.repositories.jobs import fenced
 from backend.app.schemas.business_analysis import BusinessAnalysisResponse
 from backend.app.schemas.configuration import Configuration
-from backend.app.schemas.evidence import EvidencePackage
+from backend.app.schemas.evidence import EVIDENCE_SCHEMA_VERSION, EvidencePackage
 from backend.app.services.business_report import business_metrics
 from backend.app.services.media import prepare_audio
 
@@ -203,7 +207,7 @@ class Pipeline:
                     model_alias=alias,
                     provider_model=metrics.get("provider_model"),
                     prompt_version=audio_understanding.PROMPT_VERSION,
-                    schema_version="2.0",
+                    schema_version=EVIDENCE_SCHEMA_VERSION,
                 )
                 db.add(evidence_row)
                 db.flush()
@@ -281,26 +285,20 @@ class Pipeline:
             db.commit()
 
     def analyze_business(self, alias, messages, model, run, session, attempt, config, audio):
-        def analyze(request, request_attempt):
-            return self.call(
-                alias, "pass2", request, BusinessAnalysisResponse, model, run.id, session.id, request_attempt,
-                validator=lambda result: validate_business(result, config, run.knowledge_snapshot),
-            )
-
-        try:
-            return analyze(messages, attempt)
-        except DuplicateProductConflict as error:
-            corrected = [*messages, {
-                "role": "user",
-                "content": "The previous analysis failed validation: " + error.message
-                + " Regenerate the complete analysis from the original conversation above. Return exactly one "
-                "record per product/pack, reconcile changing decisions using chronology, and update every related "
-                "product reference. Preserve supported details; use unknown/null for unresolved ambiguity. "
-                "Return the full structured response, not a patch.",
-            }]
-            # Only one correction request. Each request keeps its own usage and validation status.
-            self.save_prompt("pass2", corrected, BusinessAnalysisResponse, model, audio)
-            return analyze(corrected, attempt + 1)
+        request = messages
+        for correction in range(MAX_VALIDATION_RETRIES + 1):
+            try:
+                return self.call(
+                    alias, "pass2", request, BusinessAnalysisResponse, model, run.id, session.id,
+                    attempt + correction,
+                    validator=lambda result: validate_response(result, config, run.knowledge_snapshot),
+                )
+            except AppError as error:
+                invalid = getattr(error, "invalid_analysis", None)
+                if invalid is None or correction == MAX_VALIDATION_RETRIES:
+                    raise
+                request = correction_messages(messages, invalid, error)
+                self.save_prompt("pass2", request, BusinessAnalysisResponse, model, audio)
 
     def fail(self, error):
         if isinstance(error, LeaseLost):
