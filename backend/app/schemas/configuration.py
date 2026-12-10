@@ -153,9 +153,14 @@ class ConfigWrite(StrictModel):
     expected_revision: int = Field(ge=0)
 
 
+ReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+
+
 class PlatformSettings(StrictModel):
     audio_model: str = Field(min_length=1, max_length=200)
     reasoning_model: str = Field(min_length=1, max_length=200)
+    audio_reasoning_effort: ReasoningEffort | None = None
+    reasoning_effort: ReasoningEffort | None = None
     max_retries: int = Field(2, ge=0, le=5)
     retention_days: int = Field(90, ge=1, le=3650)
 

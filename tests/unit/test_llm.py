@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -153,6 +154,34 @@ def test_truncated_output_rejected(sdk_client, evidence):
         sdk_client.complete("audio", [], EvidencePackage, 1000)
 
 
+def test_explicit_effort_overrides_registry_and_is_recorded(sdk_client, evidence, monkeypatch):
+    entry = sdk_client.entry
+    monkeypatch.setattr(sdk_client, "entry", lambda alias: {**entry(alias), "reasoning_effort": "high"})
+    sdk_client.sdk.metadata["gemini/audio"]["supports_reasoning"] = True
+    sdk_client.sdk.response = response(evidence)
+    _, metrics = sdk_client.complete("audio", [], EvidencePackage, 1000, reasoning_effort="low")
+    options = next(call[1] for call in sdk_client.sdk.calls if call[0] == "completion")
+    assert options["reasoning_effort"] == "low"
+    assert metrics["details"]["reasoning_effort"] == "low"
+
+
+def test_unsupported_effort_is_rejected_before_inference(sdk_client):
+    from backend.app.core.errors import AppError
+
+    with pytest.raises(AppError, match="does not support reasoning effort"):
+        sdk_client.complete("audio", [], EvidencePackage, 1000, reasoning_effort="high")
+    assert not any(call[0] == "completion" for call in sdk_client.sdk.calls)
+
+
+def test_effort_choices_respect_model_capabilities(sdk_client):
+    metadata = sdk_client.sdk.metadata["gemini/audio"]
+    metadata.update(supports_reasoning=True, supports_medium_reasoning_effort=False,
+                    supports_xhigh_reasoning_effort=True)
+    model = sdk_client.describe_model("audio", sdk_client.entry("audio"))
+    assert model["reasoning_efforts"] == ["low", "high"]
+    assert sdk_client.describe_model("unknown", sdk_client.entry("unknown"))["reasoning_efforts"] == []
+
+
 def test_sdk_files_use_provider_key_and_native_reference(sdk_client):
     reference = sdk_client.upload_file("audio", b"TEST AUDIO", "wav")
     assert sdk_client.file_part(reference)["file"]["file_id"].endswith("/files/TEST")
@@ -226,3 +255,15 @@ def test_invalid_registry_reports_configuration_error(sdk_client):
     sdk_client.settings.model_config_file = "nonexistent-model-registry.yaml"
     with pytest.raises(LLMError, match="registry"):
         sdk_client.discover()
+
+
+def test_failed_request_retains_effort_without_credentials(sdk_client):
+    sdk_client.sdk.metadata["gemini/audio"]["supports_reasoning"] = True
+    error = RuntimeError("SECRET API KEY AND RAW REQUEST")
+    error.status_code = 400
+    sdk_client.sdk.error = error
+    with pytest.raises(LLMError) as failed:
+        sdk_client.complete("audio", [], EvidencePackage, 1000, reasoning_effort="high")
+    assert failed.value.metrics["details"]["reasoning_effort"] == "high"
+    assert failed.value.metrics["details"]["http_status"] == 400
+    assert "SECRET" not in str(failed.value) + json.dumps(failed.value.metrics)

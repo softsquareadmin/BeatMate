@@ -10,8 +10,9 @@ from backend.app.core.errors import AppError
 
 
 @pytest.mark.parametrize("scenario", ["corrected", "still_conflicting", "other_error", "valid"])
+@pytest.mark.parametrize("effort", [None, "low"])
 def test_duplicate_product_correction_is_bounded_and_tracks_each_request(
-    monkeypatch, config, business_analysis, scenario
+    monkeypatch, config, business_analysis, scenario, effort
 ):
     invalid = deepcopy(business_analysis)
     duplicate = invalid.products[0].model_copy(deep=True)
@@ -27,7 +28,8 @@ def test_duplicate_product_correction_is_bounded_and_tracks_each_request(
     requests, usage, prompts = [], [], []
 
     class LLM:
-        def complete(self, alias, messages, schema, max_tokens):
+        def complete(self, alias, messages, schema, max_tokens, reasoning_effort=None):
+            assert reasoning_effort == effort
             requests.append(deepcopy(messages))
             return deepcopy(responses[len(requests) - 1]), {"input_tokens": 100, "cost": 0.01}
 
@@ -54,7 +56,7 @@ def test_duplicate_product_correction_is_bounded_and_tracks_each_request(
         return pipeline.analyze_business(
             "reasoning",
             original_messages,
-            {"max_output_tokens": 1000},
+            {"max_output_tokens": 1000, "reasoning_effort": effort},
             SimpleNamespace(id=uuid4(), knowledge_snapshot={}),
             SimpleNamespace(id=uuid4()),
             1,

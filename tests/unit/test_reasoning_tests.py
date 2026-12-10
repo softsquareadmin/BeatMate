@@ -81,6 +81,23 @@ def test_provider_failure_is_reported_without_a_retry(replay):
     assert len(client.calls) == 1
 
 
+def test_model_test_forwards_effort_without_inheriting_source_effort(replay, business_analysis):
+    class Client(ReasoningOnlyClient):
+        def validate_reasoning_effort(self, alias, effort):
+            assert effort == "low"
+
+        def complete(self, alias, messages, schema, max_tokens, reasoning_effort=None):
+            assert reasoning_effort == "low"
+            return super().complete(alias, messages, schema, max_tokens)
+
+    replay["settings"]["reasoning_effort"] = "high"
+    result = reasoning_tests.run_test(replay, "anthropic/test", Client(business_analysis), reasoning_effort="low")
+    assert result["status"] == "passed"
+    assert result["reasoning_effort"] == "low"
+    assert result["request"]["reasoning_effort"] == "low"
+    assert result["context"]["settings"]["reasoning_effort"] == "high"
+
+
 def test_missing_evidence_never_falls_back_to_audio(monkeypatch):
     session_id = uuid4()
     monkeypatch.setattr(reasoning_tests, "owned", lambda *args: SimpleNamespace(id=session_id))
@@ -114,7 +131,7 @@ def test_api_closes_database_before_inference_and_rejects_changed_evidence(monke
         yield object()
         state["open"] = False
 
-    def run(context, alias):
+    def run(context, alias, reasoning_effort=None):
         assert not state["open"]
         assert alias == "anthropic/test"
         state["calls"] += 1

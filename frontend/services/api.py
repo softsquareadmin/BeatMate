@@ -20,7 +20,6 @@ from backend.app.models.entities import (
     AudioFile,
     ConfigurationRow,
     Conversation,
-    EvaluationRow,
     EvidenceRow,
     Organization,
     PlatformRow,
@@ -166,7 +165,7 @@ def _route_get(path, params, binary):
         return llm.catalog.providers()
     if path == "/platform/settings":
         with _db() as db:
-            return session_service.platform_settings(db).model_dump()
+            return session_service.platform_settings(db).model_dump(exclude_none=True)
     raise AppError(f"Unknown route: GET {path}", 404)
 
 
@@ -185,7 +184,7 @@ def _route_post(path, json, data, files, headers):
             context = load_input(db, json.get("session_id", ""), json.get("source_run_id"))
         if context["evidence_id"] != json.get("evidence_id"):
             raise AppError("The saved evidence changed. Load the conversation again before testing.", 409)
-        return run_test(context, json.get("model_alias", ""))
+        return run_test(context, json.get("model_alias", ""), reasoning_effort=json.get("reasoning_effort"))
     if path == "/sessions":
         return _upload_session(data, files, headers)
     if m := re.fullmatch(r"/sessions/([^/]+)/runs/([^/]+)/retry", path):
@@ -595,8 +594,6 @@ def _get_usage_summary(params):
             .limit(30)
         ).mappings().all()
 
-    from datetime import date as _date
-
     sessions = [dict(r) for r in sessions_rows]
     consumed_seconds = sum(
         r["duration_seconds"] for r in sessions if r["status"] == "completed"
@@ -624,6 +621,7 @@ def _get_dashboard(params):
     """Deprecated dashboard route, backed by the shared corrected metrics."""
     from datetime import timedelta
     from zoneinfo import ZoneInfo
+
     from backend.app.schemas.analytics import AnalyticsFilters
     from backend.app.services.analytics import report
     today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
@@ -641,12 +639,16 @@ def _save_platform_settings(payload):
     # Validate credentials without calling inference or persisting secrets.
     llm.options(settings.audio_model)
     llm.options(settings.reasoning_model)
+    for stage in ("audio", "reasoning"):
+        effort = getattr(settings, "audio_reasoning_effort" if stage == "audio" else "reasoning_effort")
+        if effort is not None:
+            llm.validate_reasoning_effort(getattr(settings, f"{stage}_model"), effort)
     with _db() as db:
         row = db.get(PlatformRow, organization_id())
         if not row:
-            row = PlatformRow(organization_id=organization_id(), settings=settings.model_dump())
+            row = PlatformRow(organization_id=organization_id(), settings=settings.model_dump(exclude_none=True))
             db.add(row)
         else:
-            row.settings = settings.model_dump()
+            row.settings = settings.model_dump(exclude_none=True)
         db.commit()
-    return settings.model_dump()
+    return settings.model_dump(exclude_none=True)

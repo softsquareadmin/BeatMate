@@ -56,6 +56,8 @@ def test_saved_defaults_are_used_by_subsequent_runs_and_old_runs_keep_their_snap
     defaults = {
         "audio_model": "gemini/gemini-2.5-flash",
         "reasoning_model": "anthropic/claude-sonnet-4-5",
+        "audio_reasoning_effort": "low",
+        "reasoning_effort": "high",
         "max_retries": 3,
         "retention_days": 120,
     }
@@ -68,6 +70,7 @@ def test_saved_defaults_are_used_by_subsequent_runs_and_old_runs_keep_their_snap
     assert first.model_alias == defaults["reasoning_model"]
     assert first_job.max_attempts == 4
     updated = {**defaults, "reasoning_model": "openai/gpt-4.1"}
+    updated.pop("reasoning_effort")
     api.put("/platform/settings", json=updated)
     second, _ = sessions.new_run(db, session, uuid4(), allow_draft=False)
     assert second.settings_snapshot == updated
@@ -89,3 +92,16 @@ def test_invalid_defaults_never_open_database(monkeypatch):
     monkeypatch.setattr(api, "_db", unexpected_database)
     with pytest.raises(LLMError, match="GEMINI_API_KEY"):
         api.put("/platform/settings", json={"audio_model": "audio", "reasoning_model": "reasoning"})
+
+
+def test_unsupported_effort_never_opens_database(monkeypatch):
+    from backend.app.core.errors import AppError
+
+    client = LLMClient(Settings(_env_file=None, gemini_api_key="TEST-GEMINI", openai_api_key="TEST-OPENAI"))
+    monkeypatch.setattr(api, "llm", client)
+    monkeypatch.setattr(api, "_db", lambda: pytest.fail("Invalid effort must not be persisted"))
+    with pytest.raises(AppError, match="does not support reasoning effort"):
+        api.put("/platform/settings", json={
+            "audio_model": "gemini/gemini-2.5-flash", "reasoning_model": "openai/gpt-4.1",
+            "reasoning_effort": "high",
+        })

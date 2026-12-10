@@ -71,7 +71,7 @@ def new_run(db, session, configuration_id, allow_draft=False):
         knowledge_snapshot=snapshot(
             db, session.recording_date.astimezone(ZoneInfo("Asia/Kolkata")).date(), session.territory
         ),
-        settings_snapshot=settings.model_dump(),
+        settings_snapshot=settings.model_dump(exclude_none=True),
         model_alias=settings.reasoning_model,
         analysis_schema_version="2.0",
         analysis_policy_version=policy["version"],

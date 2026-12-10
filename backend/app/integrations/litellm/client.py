@@ -108,11 +108,25 @@ class LLMClient:
         structured = capability("supports_response_schema")
         output = overrides.get("text_output", metadata.get("mode") in {"chat", "completion"}) is True
         context = overrides.get("max_input_tokens") or metadata.get("max_input_tokens") or 0
+        efforts = []
+        if capability("supports_reasoning"):
+            efforts = [
+                level for level in ("none", "minimal", "low", "medium", "high", "xhigh", "max")
+                if overrides.get(
+                    f"supports_{level}_reasoning_effort",
+                    metadata.get(f"supports_{level}_reasoning_effort", level in {"low", "medium", "high"}),
+                ) is True
+            ]
+        # Gemini's installed SDK adapter accepts these levels; it does not map xhigh/max.
+        if entry["model"].startswith("gemini/"):
+            efforts = [level for level in efforts if level in {"low", "medium", "high"}]
         return {
             "alias": alias,
             "model": entry["model"],
             "display_name": entry.get("display_name", alias),
             "provider": entry["model"].split("/", 1)[0],
+            "reasoning_efforts": efforts,
+            "default_reasoning_effort": entry.get("reasoning_effort"),
             "credential_configured": bool(self.credential(entry)),
             "audio_eligible": capability("supports_audio_input") and structured and output,
             "reasoning_eligible": structured
@@ -171,11 +185,21 @@ class LLMClient:
             "num_retries": 0,
         }
 
-    def complete(self, alias, messages, schema, max_tokens):
+    def validate_reasoning_effort(self, alias, effort):
+        if effort is not None and effort not in self.describe_model(alias, self.entry(alias))["reasoning_efforts"]:
+            raise AppError(f"Model '{alias}' does not support reasoning effort '{effort}'.")
+
+    def complete(self, alias, messages, schema, max_tokens, reasoning_effort=None):
         options = self.options(alias)
-        effort = self.entry(alias).get("reasoning_effort")
+        self.validate_reasoning_effort(alias, reasoning_effort)
+        effort = reasoning_effort if reasoning_effort is not None else self.entry(alias).get("reasoning_effort")
         if effort is not None:
             options["reasoning_effort"] = effort
+        # OpenAI's max effort is Responses-only. The SDK bridge preserves our
+        # chat-shaped input/output while translating the schema and usage fields.
+        if effort == "max" and options["model"].startswith("openai/"):
+            name = options["model"].removeprefix("openai/").removeprefix("responses/")
+            options["model"] = "openai/responses/" + name
         try:
             response = self.sdk.completion(
                 **options,
@@ -198,11 +222,17 @@ class LLMClient:
                 "Timeout",
                 "APIConnectionError",
             }
-            raise LLMError(
+            failure = LLMError(
                 f"LiteLLM SDK inference failed ({type(error).__name__}{', HTTP ' + str(status) if status else ''}). Check provider credentials, model access and audio/schema compatibility.",
                 transient,
                 status,
-            ) from error
+            )
+            failure.metrics = {"details": {
+                "request_model": options["model"],
+                "http_status": status,
+                **({"reasoning_effort": effort} if effort is not None else {}),
+            }}
+            raise failure from error
         metrics = {}
         try:
             data = response if isinstance(response, dict) else response.model_dump()

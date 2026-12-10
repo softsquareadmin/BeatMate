@@ -71,6 +71,7 @@ class Pipeline:
                     "messages": sanitized,
                     "schema": schema.model_json_schema(),
                     "max_output_tokens": model["max_output_tokens"],
+                    "reasoning_effort": model.get("reasoning_effort") or model.get("default_reasoning_effort"),
                 },
             }
             db.commit()
@@ -110,7 +111,9 @@ class Pipeline:
         metrics = {}
         error = None
         try:
-            parsed, metrics = self.llm.complete(alias, messages, schema, model["max_output_tokens"])
+            effort = model.get("reasoning_effort")
+            options = {"reasoning_effort": effort} if effort is not None else {}
+            parsed, metrics = self.llm.complete(alias, messages, schema, model["max_output_tokens"], **options)
             if validator:
                 parsed = validator(parsed)
             return parsed, metrics
@@ -173,10 +176,11 @@ class Pipeline:
             self.stage("extracting")
             alias = run.settings_snapshot["audio_model"]
             model = self.llm.require_model(alias, "pass1")
+            model["reasoning_effort"] = run.settings_snapshot.get("audio_reasoning_effort")
             with self.storage_factory() as storage:
                 data = storage.download(audio.bucket, audio.object_path)
             data, audio_format = prepare_audio(data, Path(audio.original_filename).suffix.lower(), model)
-            messages = audio_understanding.messages(run.config_snapshot, run.knowledge_snapshot, metadata)
+            messages = audio_understanding.messages(run.config_snapshot, metadata)
             with self.audio_content(data, audio_format, model, run.id, alias) as part:
                 messages[-1]["content"].append(part)
                 self.save_prompt("pass1", messages, EvidencePackage, model, audio)
@@ -227,6 +231,7 @@ class Pipeline:
         self.stage("analyzing")
         alias = run.settings_snapshot["reasoning_model"]
         model = self.llm.require_model(alias, "pass2")
+        model["reasoning_effort"] = run.settings_snapshot.get("reasoning_effort")
         messages = business_analysis.messages(
             config.model_dump(mode="json"), package.model_dump(mode="json"), run.knowledge_snapshot, metadata
         )

@@ -4,7 +4,7 @@ import streamlit as st
 
 from frontend.components.design import title
 from frontend.services import api
-from frontend.views.platform import _saved_provider
+from frontend.views.platform import _saved_provider, reasoning_effort_select
 from frontend.views.report import render_report
 
 
@@ -31,7 +31,8 @@ def render():
         with st.expander("First-pass output"):
             st.json(context["package"])
         providers = api.get("/platform/providers")
-        current = api.get("/platform/settings")["reasoning_model"]
+        settings = api.get("/platform/settings")
+        current = settings["reasoning_model"]
         provider_ids = [p["id"] for p in providers]
         labels = {p["id"]: p["display_name"] for p in providers}
         initial = _saved_provider(current, providers)
@@ -52,6 +53,11 @@ def render():
             placeholder="Select a model" if aliases else "No compatible models available",
             disabled=not aliases,
         )
+        effort = reasoning_effort_select(
+            next((m for m in models if m["alias"] == model), None),
+            settings.get("reasoning_effort") if model == current else None,
+            key=f"reasoning_test_effort:{model}",
+        )
         st.caption("Each Test makes one billable reasoning request. Results stay temporary until you click Save session.")
         if st.button("Test", type="primary", disabled=not model):
             try:
@@ -59,6 +65,7 @@ def render():
                     result = api.post("/platform/reasoning-test", json={
                         "session_id": context["session_id"], "source_run_id": context["source_run_id"],
                         "evidence_id": context["evidence_id"], "model_alias": model,
+                        **({"reasoning_effort": effort} if effort is not None else {}),
                     })
                 history = st.session_state.setdefault("reasoning_test_results", [])
                 history.insert(0, result)
@@ -69,6 +76,7 @@ def render():
         st.markdown("**Test results**")
         st.dataframe([{
             "Model": r["model_alias"], "Session": r["session_id"], "Validation": r["status"],
+            "Reasoning effort": r["metrics"].get("details", {}).get("reasoning_effort", "Model default"),
             "Input tokens": r["metrics"].get("input_tokens"), "Output tokens": r["metrics"].get("output_tokens"),
             "Cost (USD)": r["metrics"].get("cost"), "Seconds": r["elapsed_seconds"],
         } for r in history], hide_index=True, use_container_width=True)

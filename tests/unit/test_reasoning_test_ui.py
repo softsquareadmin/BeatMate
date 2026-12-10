@@ -17,12 +17,13 @@ def test_admin_load_and_model_switch_do_not_infer_until_test(monkeypatch):
             assert params == {"session_id": "saved-session"}
             return copy.deepcopy(context)
         if path == "/platform/settings":
-            return {"reasoning_model": "anthropic/test"}
+            return {"reasoning_model": "anthropic/test", "reasoning_effort": "high"}
         if path == "/platform/providers":
             return [{"id": p, "display_name": p} for p in ["anthropic", "openai"]]
         if path == "/platform/models":
             p = params["provider"]
             return {"models": [{"alias": p + "/test", "display_name": p + " Test",
+                                "reasoning_efforts": ["low", "high"],
                                 "reasoning_eligible": True, "credential_configured": True}]}
         raise AssertionError(path)
 
@@ -45,13 +46,16 @@ def test_admin_load_and_model_switch_do_not_infer_until_test(monkeypatch):
     assert not app.exception
     assert not calls
     assert app.selectbox(key="reasoning_test_model:anthropic").value == "anthropic/test"
+    assert app.selectbox(key="reasoning_test_effort:anthropic/test").value == "high"
     app.selectbox(key="reasoning_test_provider").set_value("openai").run()
     app.selectbox(key="reasoning_test_model:openai").set_value("openai/test").run()
+    assert app.selectbox(key="reasoning_test_effort:openai/test").value is None
+    app.selectbox(key="reasoning_test_effort:openai/test").set_value("low").run()
     assert not calls
     next(b for b in app.button if b.label == "Test").click().run()
     assert not app.exception
     assert calls == [{"session_id": "saved-session", "source_run_id": "source-run",
-                      "evidence_id": "saved-evidence", "model_alias": "openai/test"}]
+                      "evidence_id": "saved-evidence", "model_alias": "openai/test", "reasoning_effort": "low"}]
     assert app.session_state["reasoning_test_results"][0]["output"] == {"evaluations": []}
     assert any(e.value == "Missing criterion" for e in app.error)
     app.run()

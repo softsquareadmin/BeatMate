@@ -73,13 +73,15 @@ def load_input(db, session_id, source_run_id=None):
     }
 
 
-def run_test(context, model_alias, client=None):
+def run_test(context, model_alias, client=None, reasoning_effort=None):
     client = client or llm
     # Validate evidence before doing anything that could incur model charges.
     package = EvidencePackage.model_validate(context["package"])
     config = Configuration.model_validate(context["config"], context={"backend_policy": context["policy"]})
     model = client.require_model(model_alias, "pass2")
     client.options(model_alias)
+    if reasoning_effort is not None:
+        client.validate_reasoning_effort(model_alias, reasoning_effort)
     messages = business_analysis.messages(
         config.model_dump(mode="json"), package.model_dump(mode="json"), context["knowledge"], context["metadata"]
     )
@@ -93,9 +95,11 @@ def run_test(context, model_alias, client=None):
         "source_run_id": context["source_run_id"],
         "evidence_id": context["evidence_id"],
         "model_alias": model_alias,
+        "reasoning_effort": reasoning_effort,
         "prompt_version": business_analysis.PROMPT_VERSION,
         "request": {"messages": copy.deepcopy(messages), "schema": BusinessAnalysisResponse.model_json_schema(),
-                    "max_output_tokens": model["max_output_tokens"]},
+                    "max_output_tokens": model["max_output_tokens"],
+                    "reasoning_effort": reasoning_effort or model.get("default_reasoning_effort")},
         "status": "failed",
         "output": None,
         "metrics": {},
@@ -103,7 +107,10 @@ def run_test(context, model_alias, client=None):
     }
     started = time.monotonic()
     try:
-        output, metrics = client.complete(model_alias, messages, BusinessAnalysisResponse, model["max_output_tokens"])
+        options = {"reasoning_effort": reasoning_effort} if reasoning_effort is not None else {}
+        output, metrics = client.complete(
+            model_alias, messages, BusinessAnalysisResponse, model["max_output_tokens"], **options
+        )
         result["output"] = output.model_dump(mode="json")
         result["metrics"] = metrics
         try:
@@ -195,6 +202,9 @@ def save_result(db, result, storage_factory=Storage):
         ))
     db.flush()
     settings = {**context["settings"], "reasoning_model": result["model_alias"]}
+    settings.pop("reasoning_effort", None)
+    if result.get("reasoning_effort") is not None:
+        settings["reasoning_effort"] = result["reasoning_effort"]
     provenance = {"source_session_id": str(source.id), "source_run_id": str(source_run.id),
                   "source_evidence_id": str(original_evidence.id), "test_id": str(test_id)}
     db.add(AnalysisRun(

@@ -11,6 +11,22 @@ def _saved_provider(model, providers):
     return None
 
 
+def reasoning_effort_select(model, saved=None, *, label="Reasoning effort", key):
+    levels = model.get("reasoning_efforts", []) if model else []
+    default = model.get("default_reasoning_effort") if model else None
+    options = [None, *levels]
+    if saved is not None and saved not in levels:
+        st.warning("The saved reasoning effort is unavailable for this model. Choose a supported effort.")
+    return st.selectbox(
+        label, options, index=options.index(saved) if saved in options else 0,
+        format_func=lambda value: value.capitalize() if value else (
+            f"Default ({default})" if default else "Model default"
+        ),
+        key=key, disabled=not levels,
+        help="Higher effort can increase response time and token usage. Available levels depend on the model.",
+    )
+
+
 @st.fragment
 def processing_settings(current, providers):
     refresh = st.button("Refresh Models")
@@ -22,6 +38,7 @@ def processing_settings(current, providers):
     provider_ids = list(labels)
     lists = {}
     selected = {}
+    efforts = {}
     for column, (stage, heading, eligibility) in zip(
         st.columns(2),
         (
@@ -71,6 +88,14 @@ def processing_settings(current, providers):
                 placeholder="Select a model" if ids else "No compatible models available",
                 disabled=not ids,
             )
+            chosen = next((m for m in models if m["alias"] == selected[stage]), None)
+            effort_field = "audio_reasoning_effort" if stage == "audio" else "reasoning_effort"
+            efforts[stage] = reasoning_effort_select(
+                chosen,
+                current.get(effort_field) if selected[stage] == saved else None,
+                label=f"{heading} Reasoning Effort",
+                key=f"platform_{stage}_effort:{selected[stage]}",
+            )
             if not ids and not catalog.get("error"):
                 st.info(
                     "This provider has no available models compatible with this step. "
@@ -104,6 +129,9 @@ def processing_settings(current, providers):
                 json={
                     "audio_model": selected["audio"],
                     "reasoning_model": selected["reasoning"],
+                    **{("audio_reasoning_effort" if stage == "audio" else "reasoning_effort"): effort
+                       for stage, effort in efforts.items()
+                       if effort is not None},
                     "max_retries": retries,
                     "retention_days": retention,
                 },

@@ -33,6 +33,7 @@ def platform_api(monkeypatch):
                 "credential_configured": True,
                 "audio_eligible": provider == "gemini",
                 "reasoning_eligible": True,
+                "reasoning_efforts": ["low", "medium", "high"] if provider != "openai" else [],
             }
             for alias in aliases
         ]
@@ -143,3 +144,24 @@ def test_missing_key_and_unavailable_default_are_actionable(platform_api, monkey
     assert any("saved model is unavailable" in warning.value for warning in app.warning)
     assert next(b for b in app.button if b.label == "Save settings").disabled
     assert not saves
+
+
+def test_efforts_save_independently_and_reset_for_unsupported_model(platform_api):
+    settings, _, _, saves = platform_api
+    app = page()
+    app.selectbox(key="platform_audio_effort:legacy-audio").set_value("low").run()
+    app.selectbox(key="platform_reasoning_effort:anthropic/claude-sonnet-4-5").set_value("high").run()
+    next(b for b in app.button if b.label == "Save settings").click().run()
+    assert not app.exception
+    assert saves[-1]["audio_reasoning_effort"] == "low"
+    assert saves[-1]["reasoning_effort"] == "high"
+    reopened = page()
+    assert reopened.selectbox(key="platform_audio_effort:legacy-audio").value == "low"
+    assert reopened.selectbox(key="platform_reasoning_effort:anthropic/claude-sonnet-4-5").value == "high"
+    reopened.selectbox(key="platform_reasoning_provider").set_value("openai").run()
+    reopened.selectbox(key="platform_reasoning_model:openai").set_value("openai/gpt-4.1").run()
+    effort = reopened.selectbox(key="platform_reasoning_effort:openai/gpt-4.1")
+    assert effort.disabled and effort.value is None
+    next(b for b in reopened.button if b.label == "Save settings").click().run()
+    assert not reopened.exception
+    assert "reasoning_effort" not in saves[-1]
