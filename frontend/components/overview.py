@@ -96,14 +96,16 @@ def plot(fig, key, **kwargs):
         plot_bgcolor="rgba(0,0,0,0)",
         showlegend=False,
     )
-    fig.update_xaxes(automargin=True)
-    fig.update_yaxes(automargin=True)
+    fig.update_xaxes(automargin=True, title_standoff=14)
+    fig.update_yaxes(automargin=True, title_standoff=14)
     st.plotly_chart(
         fig, width="stretch", key=key, config={"displayModeBar": False, "responsive": True}, **kwargs
     )
 
 
 def product_matrix(rows):
+    from frontend.components.products import matrix_label_positions
+
     rows = [r for r in rows if r["frequency"] is not None][:12]
     if not rows:
         st.info("No assessable product discussions in this period.")
@@ -120,6 +122,7 @@ def product_matrix(rows):
         fig.add_annotation(
             x=(x0 + x1) / 2, y=93 if y1 == 100 else 9, text=text, showarrow=False, font_size=10
         )
+    labels = matrix_label_positions(rows)
     for row in rows:
         color = (
             "#98A1B0"
@@ -134,11 +137,8 @@ def product_matrix(rows):
             go.Scatter(
                 x=[row["frequency"]],
                 y=[row["acceptance"]],
-                mode="markers+text",
+                mode="markers",
                 name=row["name"],
-                text=[row["name"][:22] if row["sufficient"] else ""],
-                textposition="middle left" if row["frequency"] > 75 else "top center",
-                textfont_size=9,
                 marker=dict(
                     size=min(24, 10 + row["conversations"] ** 0.5),
                     color=color,
@@ -148,6 +148,12 @@ def product_matrix(rows):
                 hovertemplate=f"{escape(row['name'])}<br>Discussion frequency: %{{x:.1f}}%<br>Acceptance: %{{y:.1f}}%<br>{row['conversations']} conversations / {row['sample']} assessable<br>{'Sufficient sample' if row['sufficient'] else 'Insufficient sample for classification'}<extra></extra>",
             )
         )
+        if row["key"] in labels:
+            label = labels[row["key"]]
+            fig.add_annotation(
+                x=label["x"], y=label["y"], text=escape(label["text"]),
+                showarrow=False, xanchor="left", yanchor="bottom", font_size=10,
+            )
     fig.update_xaxes(
         range=[-3, 103],
         tickvals=[0, 25, 50, 75, 100],

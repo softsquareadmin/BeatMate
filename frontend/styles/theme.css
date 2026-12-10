@@ -661,3 +661,103 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
 .bm-territory-action{float:right;margin:0 0 4px 8px;border-radius:5px;padding:3px 7px;font-size:10px;background:#E5EEFF;color:#2456A1}
 @media(max-width:1050px) and (min-width:701px){[class*="st-key-territory_card_"]{min-height:535px}:is(.st-key-territory_card_concerns,.st-key-territory_card_insights){min-height:735px}}
 @media(max-width:700px){[class*="st-key-territory_card_"]{min-height:0}}
+
+/* Shared Analytics spacing. Scope resets to this page so other views keep their layout. */
+.st-key-analytics_page {
+  --analytics-section-gap: 24px;
+  --analytics-content-gap: 16px;
+  --analytics-card-padding: 24px;
+  gap: var(--analytics-section-gap) !important;
+}
+/* Streamlit compensates for paragraph margins with a negative markdown margin.
+   Custom HTML blocks have no trailing paragraph margin, so that compensation overlaps content. */
+.st-key-analytics_page [data-testid="stMarkdownContainer"],
+.st-key-analytics_page [data-testid="stCaptionContainer"] { margin: 0 !important; }
+.st-key-analytics_page [data-testid="stMarkdownContainer"] > :last-child { margin-bottom: 0; }
+.st-key-analytics_page [data-baseweb="tab-panel"] > [data-testid="stVerticalBlock"] {
+  gap: var(--analytics-section-gap) !important;
+}
+.st-key-analytics_page [data-baseweb="tab-panel"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
+  gap: var(--analytics-section-gap) !important;
+  align-items: stretch;
+}
+/* Stretch only dashboard card wrappers, leaving nested table columns untouched. */
+.st-key-analytics_page [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:has(> [data-testid="stVerticalBlock"][class*="_card_"]) {
+  flex: 1 1 auto;
+  align-self: stretch;
+}
+.st-key-analytics_page [data-baseweb="tab-panel"] { padding-top: 24px; }
+.st-key-analytics_filters [data-testid="stHorizontalBlock"] { gap: 16px; align-items: start; }
+.st-key-analytics_page :is(.bm-exec-kpis, .bm-analytics-kpis) { gap: 16px; margin: 0; }
+.st-key-analytics_page .bm-exec-kpi { padding: 20px; gap: 14px; align-items: flex-start; }
+.st-key-analytics_page .bm-exec-kpi > div { min-width: 0; }
+.st-key-analytics_page .bm-exec-kpi small { min-height: 2.8em; }
+.st-key-analytics_page .bm-exec-kpi strong { margin-top: 4px; }
+.st-key-analytics_page .bm-exec-kpi p { margin-top: 8px; line-height: 1.5; }
+.st-key-analytics_page [data-testid="stVerticalBlock"][class*="_card_"],
+.st-key-analytics_page .st-key-overview_signals {
+  padding: var(--analytics-card-padding) !important;
+  gap: var(--analytics-content-gap) !important;
+  min-width: 0;
+  align-items: stretch;
+}
+/* Content sets row height; a short empty state no longer reserves a full chart's height. */
+.st-key-analytics_page [data-testid="stVerticalBlock"][class*="_card_"] {
+  min-height: 0 !important;
+  height: auto;
+  flex: 1 1 auto;
+}
+.st-key-analytics_page [data-testid="stVerticalBlock"][class*="_card_"] > [data-testid="stElementContainer"]:last-child:has([data-testid="stButton"]) {
+  margin-top: auto;
+  padding-top: 8px;
+}
+.st-key-analytics_page .bm-exec-heading { align-items: flex-start; min-height: 44px; margin: 0; gap: 12px; }
+.st-key-analytics_page .bm-exec-heading > div { min-width: 0; }
+.st-key-analytics_page .bm-exec-heading h3 { line-height: 1.4; }
+.st-key-analytics_page .bm-exec-heading p { margin-top: 4px; line-height: 1.5; }
+.st-key-analytics_page [class*="_card_"] [data-testid="stCaptionContainer"] { min-height: 0; line-height: 1.5; }
+.st-key-analytics_page :is(.bm-product-insight, .bm-retailer-insight, .bm-scheme-insight, .bm-competitor-insight, .bm-territory-insight, .bm-sales-coaching) {
+  display: flow-root;
+  padding: 16px;
+}
+.st-key-analytics_page :is(.bm-product-insight, .bm-retailer-insight, .bm-scheme-insight, .bm-competitor-insight, .bm-territory-insight, .bm-sales-coaching) p {
+  margin-top: 8px;
+  font-size: 12px !important;
+  line-height: 1.5;
+}
+/* Keep each review link visually attached to its insight, with a full gap before the next one. */
+.st-key-analytics_page [class*="_card_"] > [data-testid="stElementContainer"]:has([class*="bm-"][class*="-insight"], .bm-sales-coaching) + [data-testid="stElementContainer"]:has([data-testid="stButton"]) {
+  margin-top: -8px;
+}
+.st-key-analytics_page :is(.bm-sales-table-head, .bm-retailer-table-head, .bm-territory-table-head) { padding: 12px 0; }
+.st-key-analytics_page :is([class*="st-key-sales_rank_"], [class*="st-key-retailer_row_"], [class*="st-key-territory_row_"]) > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
+  align-items: center;
+  min-height: 48px;
+}
+.st-key-analytics_page .bm-exec-signal { padding: 12px 0; }
+@media (max-width: 1050px) {
+  .st-key-analytics_page { --analytics-card-padding: 20px; }
+}
+@media (max-width: 1000px) {
+  .st-key-analytics_page [data-baseweb="tab-panel"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
+    flex-direction: column;
+  }
+  .st-key-analytics_page [data-baseweb="tab-panel"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+    width: 100% !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .st-key-analytics_filters [data-testid="stHorizontalBlock"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .st-key-analytics_filters [data-testid="stColumn"] { width: 100% !important; min-width: 0 !important; }
+}
+@media (max-width: 700px) {
+  .st-key-analytics_page { --analytics-section-gap: 20px; --analytics-card-padding: 16px; }
+  .st-key-analytics_page [data-baseweb="tab-panel"] { padding-top: 20px; }
+  .st-key-analytics_page :is(.bm-exec-kpis, .bm-analytics-kpis) { gap: 12px; }
+  .st-key-analytics_page .bm-exec-kpi { padding: 16px; }
+  .st-key-analytics_page .bm-exec-heading { gap: 10px; }
+  .st-key-analytics_filters [data-testid="stHorizontalBlock"] { gap: 12px; }
+}
