@@ -1,10 +1,11 @@
 import copy
-import json
-from datetime import datetime
+from decimal import Decimal
 from uuid import uuid4
 
 import streamlit as st
+from pydantic import ValidationError
 
+from backend.app.schemas.configuration import Configuration
 from frontend.components.design import badge, hint, section, section_description, success, title
 from frontend.services import api
 
@@ -36,6 +37,28 @@ def reset_editor(config_id):
     for key in list(st.session_state):
         if key.startswith("field:" + config_id + ":"):
             del st.session_state[key]
+
+
+def section_issues(draft):
+    issues = {}
+    try:
+        Configuration.model_validate(draft)
+    except ValidationError as error:
+        for detail in error.errors():
+            field = detail["loc"][0] if detail["loc"] else ""
+            tab = {"roles": TABS[1], "criteria": TABS[2]}.get(field, TABS[0])
+            issues[tab] = "Complete all fields in this section with valid values."
+    if not draft.get("description", "").strip():
+        issues[TABS[0]] = "Enter a configuration description."
+    if not draft.get("criteria"):
+        issues[TABS[2]] = "Add at least one evaluation criterion."
+    elif TABS[2] not in issues and sum(Decimal(str(c["weight"])) for c in draft["criteria"]) != 100:
+        issues[TABS[2]] = "Evaluation criterion weights must total 100%."
+    return issues
+
+
+def navigate_section(tab):
+    st.session_state["config_tab"] = tab
 
 
 def render_general(draft, prefix):
@@ -140,6 +163,7 @@ def save_editor(editor):
     editor["revision"] = saved["revision"]
     editor["definition"] = copy.deepcopy(saved["definition"])
     editor["saved"] = copy.deepcopy(saved["definition"])
+    editor["is_new"] = False
     return saved
 
 
@@ -167,67 +191,6 @@ def configuration_action(row, action):
             st.error(str(error))
 
 
-@st.fragment(run_every="3s")
-def test_results(session_id):
-    from frontend.views.report import render_report
-    from frontend.views.upload import STAGES
-
-    try:
-        run_id = st.session_state.get("completed_session:" + session_id)
-        if not run_id:
-            result = api.get(f"/sessions/{session_id}")
-            if result["status"] == "completed":
-                run_id = result["latest_run"]["id"]
-                st.session_state["completed_session:" + session_id] = run_id
-            elif result["status"] == "failed":
-                job = result["jobs"][0] if result["jobs"] else None
-                st.error((job or {}).get("error") or "Analysis failed. Try another recording.")
-                return
-            else:
-                st.status(STAGES.get(result["status"], result["status"]), state="running")
-                return
-        render_report(session_id, run_id, compact=True, report_only=True)
-    except api.APIError as error:
-        st.error(str(error))
-
-
-@st.dialog("Test configuration", width="large")
-def test_configuration(editor):
-    from frontend.views.upload import IST
-
-    flow = "test:" + editor["id"]
-    st.session_state.setdefault("upload_key:" + flow, str(uuid4()))
-    suffix = st.session_state["upload_key:" + flow]
-    recording_date = st.session_state.setdefault("upload:" + suffix + ":date", datetime.now(IST).isoformat())
-    session_id = st.session_state.get("upload_session:" + flow)
-    if session_id:
-        test_results(session_id)
-        return
-    file = st.file_uploader(
-        "Upload audio", type=["mp3", "wav", "m4a", "mp4", "ogg"], key="upload:" + suffix + ":file"
-    )
-    if st.button("Generate report", type="primary", disabled=file is None, key="test_submit:" + suffix):
-        try:
-            with st.spinner("Uploading recording…"):
-                file.seek(0)
-                result = api.post(
-                    "/sessions",
-                    data={
-                        "configuration_id": editor["id"],
-                        "recording_date": recording_date,
-                        "salesperson": "Test Rep",
-                        "store": "Test Shop",
-                        "is_test": "true",
-                    },
-                    files={"file": (file.name, file, file.type)},
-                    headers={"Idempotency-Key": suffix},
-                )
-                st.session_state["upload_session:" + flow] = result["id"]
-            st.rerun(scope="fragment")
-        except api.APIError as error:
-            st.error(str(error))
-
-
 def render():
     title("Configurations", "Define what BeatMate evaluates and includes in every recording analysis.")
     rows = api.get("/configurations")
@@ -246,6 +209,7 @@ def render():
                     use_container_width=True,
                 ):
                     st.session_state.active_config = row["id"]
+                    st.session_state["config_tab"] = TABS[0]
                     st.rerun()
                 with menu.popover("⋮", help="Configuration actions", use_container_width=True):
                     if st.button("Duplicate", key="duplicate:" + row["id"], use_container_width=True):
@@ -255,6 +219,7 @@ def render():
         if st.button("＋ New configuration", use_container_width=True):
             result = api.post("/configurations", json={"name": "New configuration"})
             st.session_state.active_config = result["id"]
+            st.session_state["config_tab"] = TABS[0]
             success("Configuration created.")
     if not ids:
         with right:
@@ -269,6 +234,8 @@ def render():
             "definition": copy.deepcopy(row["definition"]),
             "saved": copy.deepcopy(row["definition"]),
             "revision": row["revision"],
+            "is_new": row["revision"] == 0,
+            "reviewed_sections": set(),
         }
     editor = st.session_state[state_key]
     prefix = "field:" + config_id + ":"
@@ -284,31 +251,34 @@ def render():
                 render_roles(editor["definition"], prefix)
             elif tab == "Evaluation & Scoring":
                 render_scoring(editor["definition"], prefix)
-        col1, col2, test_column, col3 = st.columns([1.8, 1, 0.8, 1.3])
-        col1.caption(
-            "Unsaved changes · Save or export your configuration."
-            if editor["definition"] != editor["saved"]
-            else "Saved in Supabase PostgreSQL."
+        editor.setdefault("reviewed_sections", set()).add(tab)
+        issues = section_issues(editor["definition"])
+        remaining = [section for section in TABS if section not in editor["reviewed_sections"] or section in issues]
+        is_new = editor.get("is_new", editor["revision"] == 0)
+        has_changes = editor["definition"] != editor["saved"]
+        if is_new and remaining:
+            st.caption("Complete all sections before saving: " + ", ".join(remaining) + ".")
+            if tab in issues:
+                st.caption(issues[tab])
+        st.caption(
+            "Unsaved changes."
+            if has_changes
+            else "All changes saved."
         )
-        col2.download_button(
-            "Export JSON",
-            json.dumps(editor["definition"], ensure_ascii=False, indent=2),
-            file_name="beatmate-configuration.json",
-            mime="application/json",
-            use_container_width=True,
-        )
-        if col3.button(
-            "Save configuration", type="primary", key="save_footer:" + config_id, use_container_width=True
-        ):
-            save_editor(editor)
-            success("Draft configuration saved.")
-        if test_column.button("Test", key="test_config:" + config_id, use_container_width=True):
-            try:
-                if editor["definition"] != editor["saved"]:
-                    save_editor(editor)
-                from frontend.views.upload import clear_upload
-
-                clear_upload("test:" + config_id)
-                test_configuration(editor)
-            except api.APIError as error:
-                st.error(str(error))
+        with st.container(key="config_footer"):
+            previous, next_section, save = st.columns(3)
+            index = TABS.index(tab)
+            previous.button(
+                "Previous", key="config_previous", disabled=index == 0,
+                on_click=navigate_section, args=(TABS[max(0, index - 1)],), use_container_width=True,
+            )
+            next_section.button(
+                "Next", key="config_next", disabled=index == len(TABS) - 1,
+                on_click=navigate_section, args=(TABS[min(len(TABS) - 1, index + 1)],), use_container_width=True,
+            )
+            if save.button(
+                "Save", type="primary", key="save_footer:" + config_id,
+                disabled=not has_changes or (is_new and bool(remaining)), use_container_width=True,
+            ):
+                save_editor(editor)
+                success("Draft configuration saved.")

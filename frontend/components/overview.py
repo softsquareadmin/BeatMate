@@ -16,7 +16,6 @@ TAB_LABELS = {
     "Retailers": "retailers",
     "Competitors": "competitors",
     "Territories": "territories",
-    "Opportunities": "opportunities",
 }
 
 PATHS = {

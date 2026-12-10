@@ -10,7 +10,7 @@ import streamlit as st
 from backend.app.repositories.common import organization_id
 from backend.app.services.analytics import policy
 from frontend.components import analytics as ui
-from frontend.components.design import section, title
+from frontend.components.design import title
 from frontend.services import api
 
 SECTIONS = {
@@ -21,7 +21,6 @@ SECTIONS = {
     "Retailer Intelligence": "retailers",
     "Competitor Intelligence": "competitors",
     "Territory Intelligence": "territories",
-    "Sales Opportunities": "opportunities",
 }
 
 
@@ -254,50 +253,7 @@ def render_section(data, params=None, revision=""):
 
         render_territories(data, params or {}, revision)
         return
-    name, d, m = data["section"], data["datasets"], data["metrics"]
-    keys = {
-        "overview": ["conversations", "score", "commitment", "acceptance", "scheme_accuracy", "unresolved"],
-        "salespersons": ["active", "score", "commitment", "objection_resolution"],
-        "products": ["distinct_products", "acceptance", "rejected", "deferred"],
-        "schemes": ["communicated", "scheme_accuracy", "scheme_influence", "missed"],
-        "retailers": ["stores", "concerns", "switching", "commitment"],
-        "competitors": ["brands", "mentions", "unresolved", "objection_resolution"],
-        "territories": ["territories", "conversations", "commitment", "acceptance"],
-        "opportunities": ["upsell", "cross_sell", "recommendations", "actions"],
-    }
-    ui.kpis(m, keys[name])
-    if not data["coverage"]["conversations"]:
-        st.info("No analyzed conversations in this period. Broaden the date range or clear filters.")
-        return
-    if name == "opportunities":
-        section(
-            "Observed opportunities",
-            "Attempted with no known outcome is excluded from success rates. Recommendations remain separate.",
-        )
-        a, b = st.columns(2)
-        with a:
-            ui.bars(d["opportunity_types"], "count", "opportunity_types")
-        with b:
-            ui.donut(d["opportunity_outcomes"], "opportunity_outcomes")
-        section(
-            "Extracted follow-ups",
-            "Passed dates do not prove actions remain undone; completion is not tracked.",
-        )
-        ui.bars(d["action_types"], "count", "action_types")
-    if data["signals"]:
-        section(
-            "Management priorities",
-            "Rules use minimum samples and the previous equal-length reporting period.",
-        )
-        for i, signal in enumerate(data["signals"]):
-            with st.container(border=True):
-                st.write(signal["title"])
-                st.write(signal["description"])
-                st.caption(
-                    f"{signal['count']} observations · {data['period']['start']} – {data['period']['end']}"
-                )
-                if st.button("View supporting conversations", key=f"signal:{i}"):
-                    drill(signal["filters"])
+
 
 
 def render():
@@ -309,18 +265,8 @@ def render():
                           horizontal=True, on_change=change_source)
         if source == "Demo data":
             from backend.app.services.demo_analytics import request
-            from backend.app.services.demo_data import dataset
 
-            data = dataset()
             revision = request("/analytics/version")["version"]
-            st.info(
-                f"Naga Foods demo · {len(data['visits'])} scripted visits · {data['start_date']} to {data['end_date']}. "
-                "Synthetic business patterns; separate from live records. Demo date filters end on 10 December 2026."
-            )
-            with st.expander("About this demo"):
-                for story in data["stories"]:
-                    st.write(story)
-                st.caption("Prices and competitor mappings are illustrative. Scripts are in English; no audio was generated.")
         else:
             revision = api.get("/analytics/version")["version"]
         params = filter_bar(revision)
@@ -350,21 +296,3 @@ def render():
                 with st.spinner("Loading business intelligence?"):
                     data = ui.cached("/analytics/" + name, params, cache_revision, str(organization_id()))
                 render_section(data, params, cache_revision)
-                if name in {
-                    "overview",
-                    "salespersons",
-                    "products",
-                    "schemes",
-                    "retailers",
-                    "competitors",
-                    "territories",
-                }:
-                    continue
-                c = data["coverage"]
-                st.caption(
-                    f"{c['structured_v2']} structured ? {c['legacy']} legacy ? {c['unknown_outcomes']} unknown outcomes"
-                )
-                supporting(params, revision, name)
-                with st.expander("Metric definitions and data availability"):
-                    for note in data["notes"]:
-                        st.write(note)

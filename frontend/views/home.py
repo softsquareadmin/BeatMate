@@ -44,8 +44,7 @@ def _render_login_form(role_type):
     icon = "user" if is_sales else "shield"
     accent = "blue" if is_sales else "navy"
 
-    _, center, _ = st.columns([1, 2, 1])
-    with center:
+    with st.container(key="login_form_layout"):
         with st.container(border=True, key="login_form_card"):
             st.markdown(
                 f'<div class="bm-login-form-header">'
@@ -87,7 +86,8 @@ def _render_role_select():
     st.markdown(
         '<div class="bm-login-welcome">'
         '<h1>Welcome to BeatMate</h1>'
-        '<p>Field sales conversation and shelf assistant. Select your role to continue.</p>'
+        '<p>Every store visit, conversation, and insight in one place.<br>'
+        'Choose your role to get started.</p>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -98,7 +98,7 @@ def _render_role_select():
         with st.container(border=True, key="login_card_sales"):
             st.markdown(
                 f'<div class="bm-login-card">'
-                f'<span class="bm-home-icon blue">{_icon("user")}</span>'
+                f'<span class="bm-home-icon navy">{_icon("user")}</span>'
                 f'<div><h2>Sales Representative</h2>'
                 f'<p>Access your scheduled visits, start live sessions, upload recordings, and capture shelf photos.</p>'
                 f'</div></div>',
@@ -242,10 +242,11 @@ def render():
 
     if not role:
         show_login = st.session_state.get("show_login")
-        if show_login:
-            _render_login_form(show_login)
-        else:
-            _render_role_select()
+        with st.container(key="landing_page"):
+            if show_login:
+                _render_login_form(show_login)
+            else:
+                _render_role_select()
         return
 
     # Sales rep: show the visit schedule

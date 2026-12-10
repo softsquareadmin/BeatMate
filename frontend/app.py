@@ -31,7 +31,7 @@ if media_bin.is_dir() and str(media_bin) not in os.environ.get("PATH", "").split
     os.environ["PATH"] = str(media_bin) + os.pathsep + os.environ.get("PATH", "")
 
 st.set_page_config(
-    page_title="BeatMate · Field sales intelligence",
+    page_title="BeatMate · AI-Powered Field Sales Intelligence",
     page_icon="🎙️",
     layout="wide",
     initial_sidebar_state="collapsed",

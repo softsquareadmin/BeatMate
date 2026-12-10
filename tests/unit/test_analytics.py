@@ -166,7 +166,7 @@ def test_lazy_ui_sections_filters_and_cache(business_analysis, monkeypatch):
     )
     assert not app_test.exception
     assert not any(p.endswith("/products") for p, _ in calls)
-    assert len(app_test.tabs) == 8
+    assert len(app_test.tabs) == 7
     assert not app_test.dataframe
     assert not app_test.text_input
     assert not app_test.number_input
@@ -183,7 +183,6 @@ def test_lazy_ui_sections_filters_and_cache(business_analysis, monkeypatch):
         "Retailer Intelligence",
         "Competitor Intelligence",
         "Territory Intelligence",
-        "Sales Opportunities",
     ):
         from frontend.components.overview import TAB_LABELS
 
@@ -194,13 +193,17 @@ def test_lazy_ui_sections_filters_and_cache(business_analysis, monkeypatch):
             "Retailer Intelligence": "retailers",
             "Competitor Intelligence": "competitors",
             "Territory Intelligence": "territories",
-            "Sales Opportunities": "opportunities",
         }[section]
         app_test.session_state["analytics:section"] = next(
             k for k, v in TAB_LABELS.items() if v == section_id
         )
         app_test.run(timeout=30)
         assert not app_test.exception, section
+    for removed in ("Opportunities", "Sales Opportunities"):
+        app_test.session_state["analytics:section"] = removed
+        app_test.run(timeout=30)
+        assert not app_test.exception
+        assert app_test.session_state["analytics:section"] == "Overview"
     before = len(calls)
     app_test.run()
     assert len(calls) == before + 1  # Only the lightweight revision check repeats.

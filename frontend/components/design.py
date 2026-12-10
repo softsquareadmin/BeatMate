@@ -39,6 +39,12 @@ def apply_theme():
     st.markdown("<style>" + css + "</style>", unsafe_allow_html=True)
 
 
+def _sign_out():
+    for key in list(st.session_state.keys()):
+        del st.session_state[key]
+    st.rerun()
+
+
 def masthead():
     with st.container(key="masthead"):
         role = st.session_state.get("role")
@@ -48,25 +54,39 @@ def masthead():
         role_html = (
             f'<span class="bm-role-pill">{role_badge}</span>' if role_badge else ""
         )
+        profile_html = (
+            '<span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+            '<circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.6"/>'
+            '<path d="M4 21v-2a8 8 0 0 1 16 0v2" stroke="currentColor" stroke-width="1.6"/></svg>'
+            + name + role_html + "</span>"
+        ) if role else ""
+        brand_class = "bm-brand" if role else "bm-brand bm-brand-public"
 
         st.markdown(
-            '<div class="bm-brand">'
+            f'<div class="{brand_class}">'
             '<div class="bm-logo"><svg width="28" height="28" viewBox="0 0 26 26" fill="none">'
             '<rect x="3" y="10" width="3" height="6" rx="1.5" fill="white"/>'
             '<rect x="8.5" y="6" width="3" height="14" rx="1.5" fill="white"/>'
             '<rect x="14" y="8" width="3" height="10" rx="1.5" fill="white"/>'
             '<circle cx="21" cy="13" r="2.5" fill="#F5821F"/></svg></div>'
-            "<div><b>BeatMate</b><small>Field sales conversation and shelf assistant</small></div>"
+            "<div><b>BeatMate</b><small>AI-Powered Field Sales Intelligence</small></div>"
             '<div class="bm-profile"><small>A Softsquare product</small>'
-            '<span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
-            '<circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.6"/>'
-            '<path d="M4 21v-2a8 8 0 0 1 16 0v2" stroke="currentColor" stroke-width="1.6"/></svg>'
-            + name + role_html + "</span></div></div>",
+            + profile_html + "</div></div>",
             unsafe_allow_html=True,
         )
 
         if not role:
             return None
+
+        with st.container(key="masthead_mobile_profile"):
+            with st.popover("Profile", icon=":material/account_circle:"):
+                st.markdown(
+                    f'<div class="bm-profile-details"><strong>{name}</strong>'
+                    f'<span>{role_badge}</span></div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button("Sign out", key="mobile_signout_btn", use_container_width=True):
+                    _sign_out()
 
         nav = SALES_NAV if role == "sales" else ADMIN_NAV
         current = st.session_state.get("navigation", nav[0])
@@ -79,20 +99,10 @@ def masthead():
                     "Navigation", nav, index=default_idx, horizontal=True,
                     label_visibility="collapsed", key="navigation",
                 )
-            # Native select is much easier to operate than eight narrow tabs on
-            # a phone. Both surfaces keep the same existing navigation state.
-            if st.session_state.get("mobile_navigation") != page:
-                st.session_state["mobile_navigation"] = page
-            with st.container(key="navigation_mobile"):
-                def mobile_navigate():
-                    st.session_state["navigation"] = st.session_state["mobile_navigation"]
-                st.selectbox("Navigate to", nav, key="mobile_navigation", on_change=mobile_navigate)
         with signout_col:
             with st.container(key="masthead_signout"):
                 if st.button("Sign out", key="signout_btn"):
-                    for k in list(st.session_state.keys()):
-                        del st.session_state[k]
-                    st.rerun()
+                    _sign_out()
 
         return page
 

@@ -203,18 +203,23 @@ def catalogue(kind):
         else "Maintain approved offers and their effective dates.",
     )
     rows = api.get(f"/knowledge/{kind}")
-    add, import_csv, export_csv = st.columns([1, 1.4, 1.4])
-    if add.button("＋ Add product" if is_product else "＋ Add scheme", type="primary"):
-        (product_dialog if is_product else scheme_dialog)()
-    if import_csv.button("Import CSV", use_container_width=True):
-        import_csv_dialog(kind)
-    export_csv.download_button(
-        "Export CSV",
-        api.get(f"/knowledge/{kind}/csv/export", binary=True),
-        file_name=f"{kind}.csv",
-        mime="text/csv",
-        use_container_width=True,
-    )
+    with st.container(key="catalogue_actions_" + kind):
+        add, import_csv, export_csv = st.columns([1, 1.4, 1.4])
+        if add.button("＋ Add product" if is_product else "＋ Add scheme", type="primary"):
+            (product_dialog if is_product else scheme_dialog)()
+        if import_csv.button(
+            "Import CSV", icon=":material/upload:", help="Import CSV", use_container_width=True,
+        ):
+            import_csv_dialog(kind)
+        export_csv.download_button(
+            "Export CSV",
+            api.get(f"/knowledge/{kind}/csv/export", binary=True),
+            file_name=f"{kind}.csv",
+            mime="text/csv",
+            icon=":material/download:",
+            help="Export CSV",
+            use_container_width=True,
+        )
     if rows:
         catalogue_table(rows, kind)
     else:

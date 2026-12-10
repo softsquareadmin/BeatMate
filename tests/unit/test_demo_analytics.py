@@ -114,8 +114,11 @@ def test_demo_ui_never_opens_live_database_or_inference(monkeypatch):
         "from frontend.views.analytics_dashboard import render\nrender()", default_timeout=30,
     ).run()
     assert not app.exception
-    assert any("300 scripted visits" in i.value for i in app.info)
-    for tab in ["Salesperson", "Products", "Schemes", "Retailers", "Competitors", "Territories", "Opportunities"]:
+    assert app.radio(key="analytics:data_source").value == "Demo data"
+    assert not any("scripted visits" in i.value for i in app.info)
+    assert not any(e.label == "About this demo" for e in app.expander)
+    assert len(app.tabs) == 7
+    for tab in ["Salesperson", "Products", "Schemes", "Retailers", "Competitors", "Territories"]:
         app = AppTest.from_string(
             "import streamlit as st\nst.session_state.setdefault('analytics:data_source','Demo data')\n"
             "from frontend.views.analytics_dashboard import render\nrender()", default_timeout=30,
@@ -154,5 +157,8 @@ def test_switching_data_source_keeps_demo_and_live_filters_separate(monkeypatch)
     count = len(calls)
     app.radio(key="analytics:data_source").set_value("Demo data").run()
     assert not app.exception and len(calls) == count
-    assert any("300 scripted visits" in i.value for i in app.info)
+    assert app.radio(key="analytics:data_source").value == "Demo data"
+    assert not any("scripted visits" in i.value for i in app.info)
+    assert not any(e.label == "About this demo" for e in app.expander)
+    assert len(app.tabs) == 7
     cached.clear()
