@@ -1,0 +1,556 @@
+{
+  "company": {
+    "name": "Naga Foods",
+    "industry": "FMCG / Consumer Goods",
+    "business_type": "Manufacturer & Distributor",
+    "aliases": [
+      "Naga",
+      "Hakka",
+      "Kolo"
+    ],
+    "report_language": "English",
+    "context": "We manufacture and distribute packaged food products through retail stores. Our field sales representatives discuss stock requirements, explain approved promotions, introduce products and collect purchase commitments from retailers."
+  },
+  "languages": [
+    "Tamil",
+    "Tanglish",
+    "English"
+  ],
+  "products": [
+    {
+      "name": "Maida",
+      "brand": "Naga",
+      "packs": [
+        "500g",
+        "1kg"
+      ],
+      "aliases": [
+        "Maida Maavu",
+        "Refined Flour"
+      ]
+    },
+    {
+      "name": "Rava",
+      "brand": "Naga",
+      "packs": [
+        "200g",
+        "500g",
+        "1kg"
+      ],
+      "aliases": [
+        "Ravai",
+        "Sooji",
+        "Semolina"
+      ]
+    },
+    {
+      "name": "Vermicelli",
+      "brand": "Naga",
+      "packs": [
+        "200g",
+        "500g"
+      ],
+      "aliases": [
+        "Semiya",
+        "Seviyan"
+      ]
+    },
+    {
+      "name": "Wheat Flour",
+      "brand": "Naga",
+      "packs": [
+        "500g",
+        "1kg",
+        "5kg"
+      ],
+      "aliases": [
+        "Atta",
+        "Gothumai Maavu",
+        "Chapathi Maavu"
+      ]
+    },
+    {
+      "name": "Chickpea Flour",
+      "brand": "Naga",
+      "packs": [
+        "200g",
+        "500g",
+        "1kg"
+      ],
+      "aliases": [
+        "Besan",
+        "Kadalai Maavu",
+        "Gram Flour"
+      ]
+    },
+    {
+      "name": "Gulab Jamun Mix",
+      "brand": "Naga",
+      "packs": [
+        "100g",
+        "200g",
+        "Set",
+        "Box"
+      ],
+      "aliases": [
+        "Jamun Mix",
+        "Gulab Jamun Maavu"
+      ]
+    },
+    {
+      "name": "Kolo Chips",
+      "brand": "Kolo",
+      "packs": [
+        "Rs. 5 Pack",
+        "Rs. 10 Pack"
+      ],
+      "aliases": [
+        "Chips",
+        "Kolo Snacks"
+      ]
+    },
+    {
+      "name": "Pasta",
+      "brand": "Naga",
+      "packs": [
+        "200g",
+        "250g",
+        "500g"
+      ],
+      "aliases": [
+        "Macaroni",
+        "Pasta"
+      ]
+    },
+    {
+      "name": "Ragi Flour",
+      "brand": "Naga",
+      "packs": [
+        "500g",
+        "1kg"
+      ],
+      "aliases": [
+        "Kelvaragu Maavu",
+        "Finger Millet Flour"
+      ]
+    },
+    {
+      "name": "Rusk",
+      "brand": "Naga",
+      "packs": [
+        "200g",
+        "400g"
+      ],
+      "aliases": [
+        "Tea Rusk",
+        "Toast Rusk"
+      ]
+    },
+    {
+      "name": "Upma Semiya",
+      "brand": "Naga",
+      "packs": [
+        "200g",
+        "500g"
+      ],
+      "aliases": [
+        "Upma Vermicelli",
+        "Upma Semiya"
+      ]
+    },
+    {
+      "name": "Rice Flour",
+      "brand": "Naga",
+      "packs": [
+        "500g",
+        "1kg"
+      ],
+      "aliases": [
+        "Arisi Maavu"
+      ]
+    },
+    {
+      "name": "Idiyappam Flour",
+      "brand": "Naga",
+      "packs": [
+        "500g",
+        "1kg"
+      ],
+      "aliases": [
+        "Idiyappa Maavu",
+        "String Hopper Flour"
+      ]
+    },
+    {
+      "name": "Hakka Noodles",
+      "brand": "Hakka",
+      "packs": [
+        "200g",
+        "400g"
+      ],
+      "aliases": [
+        "Noodles",
+        "Hakka Noodles"
+      ]
+    },
+    {
+      "name": "Multigrain Atta",
+      "brand": "Naga",
+      "packs": [
+        "1kg",
+        "5kg"
+      ],
+      "aliases": [
+        "Multigrain Flour",
+        "Multigrain Gothumai Maavu"
+      ]
+    },
+    {
+      "name": "Roasted Rava",
+      "brand": "Naga",
+      "packs": [
+        "500g",
+        "1kg"
+      ],
+      "aliases": [
+        "Roasted Sooji",
+        "Varutha Ravai"
+      ]
+    }
+  ],
+  "competitors": [
+    {
+      "name": "Anil",
+      "products": [
+        "Rava 500g",
+        "Vermicelli 200g",
+        "Ragi Vermicelli 180g",
+        "Rice Flour 500g",
+        "Roasted Rava 500g"
+      ]
+    },
+    {
+      "name": "Aachi",
+      "products": [
+        "Wheat Flour 1kg",
+        "Chickpea Flour 500g",
+        "Rice Flour 500g",
+        "Gulab Jamun Mix 200g"
+      ]
+    },
+    {
+      "name": "Elite",
+      "products": [
+        "Rusk 200g",
+        "Rusk 400g",
+        "Wheat Flour 1kg",
+        "Maida 500g"
+      ]
+    },
+    {
+      "name": "Britannia",
+      "products": [
+        "Rusk 200g",
+        "Rusk 400g",
+        "Packaged Snacks"
+      ]
+    },
+    {
+      "name": "MTR",
+      "products": [
+        "Gulab Jamun Mix 200g",
+        "Vermicelli 200g",
+        "Upma Mix 200g"
+      ]
+    },
+    {
+      "name": "Bambino",
+      "products": [
+        "Vermicelli 200g",
+        "Vermicelli 500g",
+        "Pasta 200g",
+        "Roasted Vermicelli 500g"
+      ]
+    }
+  ],
+  "territories": [
+    "Chennai",
+    "Coimbatore",
+    "Madurai",
+    "Trichy",
+    "Salem"
+  ],
+  "stores": [
+    {
+      "name": "Sri Murugan Stores",
+      "territory": "Chennai",
+      "locality": "T. Nagar",
+      "type": "Grocery"
+    },
+    {
+      "name": "Lakshmi Supermarket",
+      "territory": "Chennai",
+      "locality": "Velachery",
+      "type": "Supermarket"
+    },
+    {
+      "name": "Balaji Provision Stores",
+      "territory": "Chennai",
+      "locality": "Tambaram",
+      "type": "Grocery"
+    },
+    {
+      "name": "Annai Mini Mart",
+      "territory": "Chennai",
+      "locality": "Porur",
+      "type": "Mini Mart"
+    },
+    {
+      "name": "Senthil Wholesale Traders",
+      "territory": "Chennai",
+      "locality": "Koyambedu",
+      "type": "Wholesale"
+    },
+    {
+      "name": "Kongu Supermarket",
+      "territory": "Coimbatore",
+      "locality": "Gandhipuram",
+      "type": "Supermarket"
+    },
+    {
+      "name": "Sri Krishna Stores",
+      "territory": "Coimbatore",
+      "locality": "Peelamedu",
+      "type": "Grocery"
+    },
+    {
+      "name": "Vinayaga Maligai",
+      "territory": "Coimbatore",
+      "locality": "Singanallur",
+      "type": "Grocery"
+    },
+    {
+      "name": "Kovai Fresh Mart",
+      "territory": "Coimbatore",
+      "locality": "RS Puram",
+      "type": "Mini Mart"
+    },
+    {
+      "name": "Sakthi Wholesale Traders",
+      "territory": "Coimbatore",
+      "locality": "Ukkadam",
+      "type": "Wholesale"
+    },
+    {
+      "name": "Meenakshi Stores",
+      "territory": "Madurai",
+      "locality": "Anna Nagar",
+      "type": "Grocery"
+    },
+    {
+      "name": "Pandian Supermarket",
+      "territory": "Madurai",
+      "locality": "KK Nagar",
+      "type": "Supermarket"
+    },
+    {
+      "name": "Sri Andal Maligai",
+      "territory": "Madurai",
+      "locality": "Thirunagar",
+      "type": "Grocery"
+    },
+    {
+      "name": "Vaigai Mini Mart",
+      "territory": "Madurai",
+      "locality": "Tallakulam",
+      "type": "Mini Mart"
+    },
+    {
+      "name": "Madurai Food Distributors",
+      "territory": "Madurai",
+      "locality": "Mattuthavani",
+      "type": "Wholesale"
+    },
+    {
+      "name": "Srirangam Provision Stores",
+      "territory": "Trichy",
+      "locality": "Srirangam",
+      "type": "Grocery"
+    },
+    {
+      "name": "Cauvery Supermarket",
+      "territory": "Trichy",
+      "locality": "Thillai Nagar",
+      "type": "Supermarket"
+    },
+    {
+      "name": "Arul Murugan Stores",
+      "territory": "Trichy",
+      "locality": "Woraiyur",
+      "type": "Grocery"
+    },
+    {
+      "name": "Sri Amman Mini Mart",
+      "territory": "Trichy",
+      "locality": "KK Nagar",
+      "type": "Mini Mart"
+    },
+    {
+      "name": "Rockfort Wholesale Traders",
+      "territory": "Trichy",
+      "locality": "Gandhi Market",
+      "type": "Wholesale"
+    },
+    {
+      "name": "Sri Venkateswara Stores",
+      "territory": "Salem",
+      "locality": "Fairlands",
+      "type": "Grocery"
+    },
+    {
+      "name": "Salem Fresh Supermarket",
+      "territory": "Salem",
+      "locality": "Hasthampatti",
+      "type": "Supermarket"
+    },
+    {
+      "name": "Saravana Maligai",
+      "territory": "Salem",
+      "locality": "Ammapet",
+      "type": "Grocery"
+    },
+    {
+      "name": "Annapoorna Mini Mart",
+      "territory": "Salem",
+      "locality": "Suramangalam",
+      "type": "Mini Mart"
+    },
+    {
+      "name": "Sri Sakthi Agencies",
+      "territory": "Salem",
+      "locality": "Shevapet",
+      "type": "Wholesale"
+    }
+  ],
+  "representatives": [
+    {
+      "name": "Suresh Kumar",
+      "territory": "Chennai"
+    },
+    {
+      "name": "Priya Rajan",
+      "territory": "Chennai"
+    },
+    {
+      "name": "Karthik Subramanian",
+      "territory": "Coimbatore"
+    },
+    {
+      "name": "Arun Prakash",
+      "territory": "Coimbatore"
+    },
+    {
+      "name": "Senthil Kumar",
+      "territory": "Madurai"
+    },
+    {
+      "name": "Divya Lakshmi",
+      "territory": "Madurai"
+    },
+    {
+      "name": "Manikandan Ravi",
+      "territory": "Trichy"
+    },
+    {
+      "name": "Vignesh Ramesh",
+      "territory": "Salem"
+    }
+  ],
+  "scheme_start": "2026-11-01",
+  "scheme_end": "2026-12-31",
+  "schemes": [
+    {
+      "name": "Chickpea Flour 10kg Free Pieces Offer",
+      "products": [
+        "Chickpea Flour"
+      ],
+      "scheme_type": "free_product",
+      "terms": "2 pieces of 200g chickpea flour free on purchasing 10kg of chickpea flour.",
+      "eligibility": "Purchase a minimum of 10kg of chickpea flour."
+    },
+    {
+      "name": "Free 500g Atta on Rava Order",
+      "products": [
+        "Rava",
+        "Wheat Flour"
+      ],
+      "scheme_type": "free_product",
+      "terms": "6 pieces of 500g atta free with the order of 1 sack of 500g rava and 1 sack of 1kg rava.",
+      "eligibility": "Purchase both qualifying rava sack variants. Pieces per sack are unspecified."
+    },
+    {
+      "name": "Gulab Jamun Mix 5+1 Set Offer",
+      "products": [
+        "Gulab Jamun Mix"
+      ],
+      "scheme_type": "quantity_promotion",
+      "terms": "1 set free on purchasing 5 sets of gulab jamun mix.",
+      "eligibility": "Purchase 5 qualifying sets."
+    },
+    {
+      "name": "Gulab Jamun Mix Coin Gift Tiers (10/15 Boxes)",
+      "products": [
+        "Gulab Jamun Mix"
+      ],
+      "scheme_type": "other",
+      "terms": "50g silver coin free for 10 boxes or 1g gold coin free for 15 boxes, requiring a single-invoice purchase.",
+      "eligibility": "10 boxes on a single invoice: 50g silver coin. 15 boxes on a single invoice: 1g gold coin. Do not assume that both gifts can be combined."
+    },
+    {
+      "name": "Kolo Chips 6+1 Strip Offer",
+      "products": [
+        "Kolo Chips"
+      ],
+      "scheme_type": "quantity_promotion",
+      "terms": "1 strip free on 6 strips of Kolo chips (Rs. 5 and Rs. 10 packs).",
+      "eligibility": "Purchase 6 qualifying strips. Pieces per strip are unspecified."
+    },
+    {
+      "name": "Pasta 12kg Free Quarter-Kilo Offer",
+      "products": [
+        "Pasta"
+      ],
+      "scheme_type": "free_product",
+      "terms": "2 pieces of 200g/quarter-kilo pasta free for 12kg (half sack) of mixed pasta.",
+      "eligibility": "Purchase 12kg of mixed pasta. The source mentions both 200g and quarter-kilo; do not treat 200g and 250g as equivalent."
+    },
+    {
+      "name": "Ragi Flour 10kg Free 200g Rava Offer",
+      "products": [
+        "Ragi Flour",
+        "Rava"
+      ],
+      "scheme_type": "free_product",
+      "terms": "1 piece of 200g rava free on purchasing 10kg of ragi flour.",
+      "eligibility": "Purchase 10kg of ragi flour."
+    },
+    {
+      "name": "Rusk 12+1 Free Offer",
+      "products": [
+        "Rusk"
+      ],
+      "scheme_type": "quantity_promotion",
+      "terms": "1 pack free on 12 packs (6 + 6) of rusk.",
+      "eligibility": "Purchase 12 qualifying packs."
+    },
+    {
+      "name": "Upma Semiya 15+1 Free Offer",
+      "products": [
+        "Upma Semiya"
+      ],
+      "scheme_type": "quantity_promotion",
+      "terms": "1 piece free for 15 pieces of upma semiya (1 free piece stated as coming with the 1 bag ordered).",
+      "eligibility": "Purchase 15 qualifying pieces. Do not assume pieces per bag."
+    }
+  ]
+}

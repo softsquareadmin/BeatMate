@@ -435,17 +435,19 @@ def _performance(p, key):
                 st.caption("AI-generated suggestions.")
 
 
-def _conversation(session_id, key, package=None):
+def _conversation(session_id, key, package=None, audio_available=True):
     cache_key = "conversation_payload:" + session_id
     if package is None and cache_key not in st.session_state:
         st.session_state[cache_key] = api.get(f"/sessions/{session_id}/conversation")
     if package is None:
         package = st.session_state[cache_key]["package"]
-    if st.button("Load / refresh audio", key=key + "audio"):
+    if audio_available and st.button("Load / refresh audio", key=key + "audio"):
         playback = api.get(f"/sessions/{session_id}/audio")
         st.session_state[key + "playback"] = playback["url"]
-    if key + "playback" in st.session_state:
+    if audio_available and key + "playback" in st.session_state:
         st.audio(st.session_state[key + "playback"])
+    if not audio_available:
+        st.caption("Synthetic script; no audio recording exists.")
     legacy_original = any(s.get("original_text") for s in package["segments"])
     language = "English translation"
     if legacy_original:
@@ -607,7 +609,7 @@ def render_report(session_id, run_id, compact=False, report_only=False, payload=
             st.session_state[key + "conversation_visible"] = True
         if report_only and st.session_state.get(key + "conversation_visible"):
             with st.expander("Recording & transcript", expanded=True):
-                _conversation(session_id, key, conversation_package)
+                _conversation(session_id, key, conversation_package, audio_available=not report.get("demo", False))
         elif open_conversation:
             pending = _conversation_modal, (session_id, key)
         # Render dialogs after parent widgets: opening a dialog changes Streamlit's

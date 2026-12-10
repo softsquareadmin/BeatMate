@@ -41,13 +41,27 @@ def period(name, today):
 
 
 def reset():
+    source = st.session_state.get("analytics:data_source", "Live data")
     for key in list(st.session_state):
         if key.startswith("analytics:"):
+            del st.session_state[key]
+    st.session_state["analytics:data_source"] = source
+
+
+def change_source():
+    reset()
+    for key in list(st.session_state):
+        if key.startswith(("product:", "retailer:", "salesperson:", "scheme:", "competitor:", "territory:",
+                           "product_", "retailer_", "sales_", "scheme_", "competitor_", "territory_", "overview_")):
             del st.session_state[key]
 
 
 def filter_bar(revision):
     today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    if revision.startswith("demo:"):
+        from backend.app.services.demo_data import DEMO_END
+
+        today = DEMO_END
     with st.container(key="analytics_filters"):
         primary = st.columns([1.1, 1.1, 1.1, 0.55])
         preset = primary[0].selectbox(
@@ -116,7 +130,14 @@ def drill(params):
 def report_dialog(session, run):
     from frontend.views.report import render_report
 
-    render_report(session, run, report_only=True)
+    if st.session_state.get("analytics:data_source") == "Demo data":
+        from backend.app.services.demo_analytics import visit_report
+
+        payload, evidence = visit_report(session, run)
+        st.info("Synthetic demo conversation. No audio recording or real transaction exists.")
+        render_report(session, run, report_only=True, payload=payload, conversation_package=evidence)
+    else:
+        render_report(session, run, report_only=True)
 
 
 def supporting(params, revision, section_name):
@@ -284,7 +305,24 @@ def render():
 
     title("Analytics", "")
     with st.container(key="analytics_page"):
-        revision = api.get("/analytics/version")["version"]
+        source = st.radio("Data source", ["Live data", "Demo data"], key="analytics:data_source",
+                          horizontal=True, on_change=change_source)
+        if source == "Demo data":
+            from backend.app.services.demo_analytics import request
+            from backend.app.services.demo_data import dataset
+
+            data = dataset()
+            revision = request("/analytics/version")["version"]
+            st.info(
+                f"Naga Foods demo · {len(data['visits'])} scripted visits · {data['start_date']} to {data['end_date']}. "
+                "Synthetic business patterns; separate from live records. Demo date filters end on 10 December 2026."
+            )
+            with st.expander("About this demo"):
+                for story in data["stories"]:
+                    st.write(story)
+                st.caption("Prices and competitor mappings are illustrative. Scripts are in English; no audio was generated.")
+        else:
+            revision = api.get("/analytics/version")["version"]
         params = filter_bar(revision)
         # Migrate a previously selected full section label without losing filters.
         active = st.session_state.get("analytics:section", "Overview")

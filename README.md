@@ -69,6 +69,14 @@ The illustrative Naga Foods seed is editable. The application is business-neutra
 
 Existing application tables and saved model aliases remain compatible with the SDK change. The historical `gateway_files` table name is retained solely for provider-file cleanup records; it does not require a gateway. Old pending proxy-managed file references, if any, must be cleaned up through their original proxy before retiring it.
 
+## Analytics demo data
+
+Analytics has a **Data source → Demo data** option for a separate, reproducible Naga Foods demonstration. It loads the committed snapshot of 300 scripted visits across 25 stores, eight representatives and five territories, using the 16 supplied products and nine approved offer definitions. Live remains the default. Demo filters, drill-downs and report previews run in memory using the same analytics and business validators; they never query or write live records, run inference, claim audio exists, or record AI charges. Switching sources resets filters and isolates cached responses.
+
+The demo covers 12 September–10 December 2026; its date presets use that fixed end date. Designed patterns include Chennai product growth, Madurai price pressure, Trichy improvement after mid-November coaching, Salem inventory-related declines, and a November campaign lift. The source catalogue is [`reference/demo/naga_foods.json`](reference/demo/naga_foods.json). Prices, scripts, outcomes and competitor mappings are explicitly illustrative. Offers apply only from 1 November through 31 December 2026; pasta's ambiguous 200g/quarter-kilo gift remains unassessable, with no invented sack/set/strip contents or combined coin-gift entitlement.
+
+Run `.venv/Scripts/python.exe scripts/generate_demo_data.py` to export copies of the saved dataset, master lists, visit/product/scheme/competitor/evaluation CSVs, period-comparison summaries and a ZIP into `.artifacts/demo/naga-foods`. This command never opens a database. The complete saved snapshot is [`reference/demo/dataset.json`](reference/demo/dataset.json), included in Git. Analytics reads this file once per process; it does not regenerate visits from the master list. The original scenario-authoring utility is retained in `scripts/demo_scenarios.py` for optional future changes and is never imported by the application.
+
 ## Models and provider credentials
 
 `config/models.yaml` is the server-side model registry. The two stable aliases `beatmate-audio` and `beatmate-reasoning` initially map to `gemini/gemini-4-hydrogen`. They can point to different models. Each entry has a provider-prefixed SDK model ID and an `api_key_env` credential name. No provider keys are stored in YAML or the application database.

@@ -30,6 +30,10 @@ COLORS = {
 
 @st.cache_data(ttl=300, max_entries=128, show_spinner=False)
 def cached(path, params, revision, organization):
+    if revision.startswith("demo:"):
+        from backend.app.services.demo_analytics import request
+
+        return request(path, params)
     from frontend.services import api
 
     return api.get(path, params=params)
