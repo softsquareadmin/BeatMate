@@ -21,7 +21,7 @@ from frontend.views.legacy_report import render_legacy_report
 
 
 def cached_report(session_id, run_id):
-    key = "report_payload:scheme_communication_v1:" + run_id
+    key = "report_payload:concern_audio_v1:" + run_id
     if key not in st.session_state:
         st.session_state[key] = api.get(f"/sessions/{session_id}/runs/{run_id}/report")
     return st.session_state[key]
@@ -156,7 +156,7 @@ def _products(p, key, nested=False):
                         f"<strong>{text(row['product_label'])}</strong><small>{text(row['brand'])}</small>",
                         pill(row["outcome"]),
                         text(row.get("order_details")) if row["outcome"] == "accepted" else text(None),
-                        f"<strong>{text(row['driver_label'])}</strong><p>{text(row['reason'])}</p>",
+                        text(row["reason"]),
                     ]
                     for row in records
                 ],
@@ -190,11 +190,15 @@ def _schemes(p, key):
                         f"<strong>{text(row['scheme_name'])}</strong>"
                         f"<small>{text(row['product_label'])}</small>"
                         f"<p>{text(row['configured_terms'])}</p>",
-                        text(row['communicated_terms']),
+                        (
+                            '<span class="bm-report-pill red">Terms mismatch</span><br>'
+                            if row.get("accuracy") == "mismatch" else ""
+                        ) + text(row['communicated_terms']),
                         pill(row["communication_status"]),
                     ]
                     for row in rows
                 ],
+                highlight_rows=[index for index, row in enumerate(rows) if row.get("accuracy") == "mismatch"],
             )
         else:
             empty("This analysis was saved without any applicable configured schemes. Schemes added later require a new analysis.")
@@ -267,17 +271,28 @@ def _objection_details(row):
         note("The suggested approach is an AI recommendation, not an actual transcript quote.")
 
 
-@st.dialog("Competitor intelligence", width="large")
-def _competitor_modal(row):
-    _competitor_details(row)
+def _market_details(row):
+    st.subheader(row["product_label"])
+    for competitor in row["competitor_records"]:
+        st.markdown(f"**{text(competitor['competitor_name'] or 'Unidentified competitor')}**")
+        _competitor_details(competitor)
+    for objection in row["competitive_objections"]:
+        _objection_details(objection)
+    if row["comparable_prices"]:
+        table(
+            ["Competitor", "Own price", "Reported competitor price", "Difference"],
+            [[text(p["competitor"]), text(f"{p['currency']} {p['own_price']:g} / {p['pricing_unit']}"),
+              text(f"{p['currency']} {p['competitor_price']:g} / {p['pricing_unit']}"),
+              text(f"{p['currency']} {p['difference']:+g}")] for p in row["comparable_prices"]],
+        )
 
 
-@st.dialog("Competitive objection", width="large")
-def _objection_modal(row):
-    _objection_details(row)
+@st.dialog("Competitor & market intelligence", width="large")
+def _market_modal(row):
+    _market_details(row)
 
 
-def _select_detail(rows, display, key, id_field, nested, render, modal):
+def _select_detail(rows, display, key, id_field, nested, render, modal, row_action=None):
     if not rows:
         empty("No records identified.")
         return
@@ -288,7 +303,10 @@ def _select_detail(rows, display, key, id_field, nested, render, modal):
         st.markdown(f'<div class="bm-report-click-header {columns}">{headers}</div>', unsafe_allow_html=True)
         for row, cells in zip(rows, display, strict=True):
             with st.container(key="report_click_row_" + key + row[id_field]):
-                values = "".join(f"<span>{text(value)}</span>" for value in cells.values())
+                values = "".join(
+                    "<span>" + ("" if row_action and heading == "Audio" else text(value)) + "</span>"
+                    for heading, value in cells.items()
+                )
                 st.markdown(
                     f'<div class="bm-report-click-cells {columns}">{values}</div>', unsafe_allow_html=True
                 )
@@ -298,6 +316,9 @@ def _select_detail(rows, display, key, id_field, nested, render, modal):
                     use_container_width=True,
                 ):
                     selected = row
+                if row_action:
+                    with st.container(key="market_audio_action_" + key + row[id_field]):
+                        row_action(row)
     if nested:
         if selected:
             st.session_state[key + ":selected"] = selected[id_field]
@@ -309,68 +330,72 @@ def _select_detail(rows, display, key, id_field, nested, render, modal):
         return modal, selected
 
 
-def _competitors(p, key, nested):
+def _competitors(p, key, nested, session_id=None, run_id=None, audio_available=True):
     data = p["competitors"]
+    rows = data.get("market_rows")
+    if rows is None:
+        from backend.app.services.business_report import competitive_market_rows
+
+        rows = competitive_market_rows(
+            p["products_and_orders"]["product_matrix"], data["competitor_records"],
+            data["competitive_objections"], data["comparable_prices"],
+        )
+
+    def play_concern(row):
+        available = bool(session_id and run_id and audio_available and row.get("audio_available"))
+        if st.button(
+            "Play", icon=":material/play_arrow:", key=key + "concern_play:" + row["row_id"],
+            disabled=not available,
+            help="Play the original competitor concern" if available else
+            row.get("audio_unavailable_reason", "Reprocess the recording to enable concern audio."),
+        ):
+            st.session_state[key + "concern_audio_selected"] = row["row_id"]
+            st.session_state[key + "concern_audio_request"] = st.session_state.get(key + "concern_audio_request", 0) + 1
+
     with card(
-        "Competitors identified", key + "competitors", "Select a row to view its detailed intelligence"
+        "Competitor & market intelligence", key + "market",
+        "Select a product to view competitor information, full objections and responses",
     ):
         pending = _select_detail(
-            data["competitor_records"],
+            rows,
             [
                 {
-                    "Competitor Name": row["competitor_name"] or "Unknown",
                     "Product / Pack": row["product_label"],
+                    "Competitors": row["competitor_names"],
+                    "Objection": row["objection_labels"],
+                    "Resolution": row["resolution_label"],
+                    "Audio": "",
                 }
-                for row in data["competitor_records"]
+                for row in rows
             ],
-            key + "competitor_rows",
-            "competitor_id",
+            key + "market_rows",
+            "row_id",
             nested,
-            _competitor_details,
-            _competitor_modal,
+            _market_details,
+            _market_modal,
+            row_action=play_concern,
         )
-    with card("Comparable price intelligence", key + "prices", "Amounts are conversation-reported"):
-        rows = data["comparable_prices"]
-        if rows:
-            table(
-                ["Own product", "Competitor", "Own price", "Reported competitor price", "Difference"],
-                [
-                    [
-                        text(row["product"]),
-                        text(row["competitor"]),
-                        text(f"{row['currency']} {row['own_price']:g} / {row['pricing_unit']}")
-                        + f"<small>{text(row['price_type'].replace('_', ' '))}</small>",
-                        text(f"{row['currency']} {row['competitor_price']:g} / {row['pricing_unit']}"),
-                        text(f"{row['currency']} {row['difference']:+g}"),
-                    ]
-                    for row in rows
-                ],
-            )
-        else:
-            empty("No comparable prices available.")
-    with card(
-        "Competitive objections", key + "objections", "Select a row to view response and resolution details"
-    ):
-        pending = (
-            _select_detail(
-                data["competitive_objections"],
-                [
-                    {
-                        "Product": row["product_label"],
-                        "Competitor": row["competitor_name"],
-                        "Objection": row["objection"],
-                        "Resolution": row["resolution_label"],
-                    }
-                    for row in data["competitive_objections"]
-                ],
-                key + "objection_rows",
-                "objection_id",
-                nested,
-                _objection_details,
-                _objection_modal,
-            )
-            or pending
-        )
+    selected_audio = next(
+        (row for row in rows if row["row_id"] == st.session_state.get(key + "concern_audio_selected")), None,
+    )
+    if selected_audio and session_id and run_id and audio_available and selected_audio.get("audio_available"):
+        cache_key = key + "concern_clip:" + selected_audio["row_id"]
+        try:
+            if cache_key not in st.session_state:
+                with st.spinner("Preparing concern audio…"):
+                    st.session_state[cache_key] = api.get(
+                        f"/sessions/{session_id}/runs/{run_id}/concern-audio",
+                        params={"row_id": selected_audio["row_id"]}, binary=True,
+                    )
+            request = st.session_state.get(key + "concern_audio_request", 0)
+            with st.container(key="concern_audio_player_" + key + str(request)):
+                st.caption(selected_audio["product_label"] + " — original concern audio")
+                if len(selected_audio.get("audio_ranges", [])) > 1:
+                    st.caption("Relevant excerpts are joined in recording order.")
+                st.audio(st.session_state[cache_key], format="audio/wav", autoplay=True)
+        except api.APIError as error:
+            st.warning(str(error))
+    note("Resolution means the objection was settled; a salesperson response alone does not establish resolution.")
     return pending
 
 
@@ -595,7 +620,9 @@ def render_report(session_id, run_id, compact=False, report_only=False, payload=
             )
         pending = None
         if selected == "competition":
-            pending = _competitors(p, key, report_only)
+            pending = _competitors(
+                p, key, report_only, session_id, run_id, audio_available=not report.get("demo", False),
+            )
         elif selected == "products":
             pending = _products(p, key, report_only)
         else:

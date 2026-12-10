@@ -171,7 +171,7 @@ class TranscriptRow(Identity, Base):
     session_id: Mapped[UUID] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
     segment_id: Mapped[str] = mapped_column(String(100))
     speaker_id: Mapped[str] = mapped_column(String(100))
-    # Retained only for historical rows. New evidence does not generate times.
+    # Original-recording speech boundaries; nullable for untimed historical evidence.
     start_seconds: Mapped[float | None] = mapped_column(Float)
     end_seconds: Mapped[float | None] = mapped_column(Float)
     data: Mapped[dict] = mapped_column(JSONB)

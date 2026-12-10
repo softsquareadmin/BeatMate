@@ -9,7 +9,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 from sqlalchemy import select
 
 from backend.app.core.errors import AppError
-from backend.app.models.entities import AnalysisResult, AnalysisRun, AudioFile, Conversation
+from backend.app.models.entities import AnalysisResult, AnalysisRun, AudioFile, Conversation, EvidenceRow
 from backend.app.repositories.common import owned, row_dict
 from backend.app.schemas.analysis import AnalysisResponse
 from backend.app.schemas.business_analysis import BusinessAnalysisResponse
@@ -32,6 +32,11 @@ def report_data(db, session_id, run_id):
     audio = db.scalar(select(AudioFile).where(AudioFile.session_id == session.id))
     presentation = report_presentation(run.config_snapshot, analysis, run.overall_score,
                                        run.analysis_policy_snapshot, run.knowledge_snapshot)
+    from backend.app.services.concern_audio import attach_concern_audio
+
+    evidence = db.get(EvidenceRow, run.evidence_id) if run.evidence_id else None
+    package = evidence.package if evidence and evidence.session_id == session.id else None
+    attach_concern_audio(presentation, package, audio.duration_seconds if audio else None)
     presentation["metadata"] = {
         "store": session.store, "salesperson": session.salesperson,
         "address": session.address,

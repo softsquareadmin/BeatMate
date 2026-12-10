@@ -132,7 +132,7 @@ def run_test(context, model_alias, client=None, reasoning_effort=None):
             attempt["output"] = output.model_dump(mode="json")
             attempt["metrics"] = copy.deepcopy(metrics)
             try:
-                validated = validate_response(output, config, context["knowledge"])
+                validated = validate_response(output, config, context["knowledge"], package)
             except AppError as error:
                 attempt["status"] = "validation_failed"
                 attempt["error"] = error.message

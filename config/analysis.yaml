@@ -2,14 +2,24 @@ version: 2
 modules:
 - id: overview
   name: Visit Overview
-  objective: Summarize key discussion points, outcomes and commitments.
+  objective: Provide a concise, high-level introduction to the conversation findings detailed in the report.
   instructions: Extract once; reference canonical records rather than duplicating commercial facts.
   include_in_report: true
   topics:
   - id: overview.summary
     name: Visit Summary & Outcome
     enabled: true
-    rule: Summarize significant outcomes, wins and concerns. Never generate counts or scores.
+    rule: |-
+      Write visit_summary.summary as a concise executive summary in 2–3 sentences, maximum 60 words.
+      First, introduce the conversation's main business topics that are explained in detail in the report.
+      Then, summarize the retailer's overall response and the final supported visit outcome,
+      including any major unresolved concern.
+      Keep the summary at a high level. Group related product discussions rather than listing
+      individual products, quantities, prices, or offers.
+      Include only topics actually discussed and findings supported by evidence.
+      Distinguish verbal commitments from completed orders.
+      Do not include counts, scores, recommendations, or generic filler.
+      Write in the requested report language.
     type: Structured records
 - id: products
   name: Product & Order Intelligence

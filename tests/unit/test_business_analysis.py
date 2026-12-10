@@ -11,7 +11,13 @@ from backend.app.core.analysis_policy import analysis_policy
 from backend.app.core.errors import AppError
 from backend.app.schemas.business_analysis import BusinessAnalysisResponse
 from backend.app.schemas.configuration import Configuration
-from backend.app.services.business_report import build_business_report, business_metrics, comparable_prices
+from backend.app.services.business_report import (
+    build_business_report,
+    business_metrics,
+    comparable_prices,
+    competitive_market_rows,
+    scheme_communication_review,
+)
 from backend.app.services.reports import export_json, export_pdf
 from frontend.services import api
 
@@ -36,6 +42,24 @@ def test_configured_scheme_communication_is_independent_of_acceptance(config, bu
     rows = build_business_report(config, business_analysis, knowledge, analysis_policy())["schemes"]["communication_review"]
     assert rows[0]["communication_status"] == "Explained"
     assert rows[1]["communication_status"] == "Not assessable"
+
+
+@pytest.mark.parametrize("accuracies,terms,expected", [
+    (["mismatch"], "Buy 10, get 1 free at Rs 50", "mismatch"),
+    (["matched", "mismatch"], "Buy 10, get 1 free at Rs 50", "mismatch"),
+    (["matched"], "Buy 10, get 1 free at Rs 50", "matched"),
+    (["matched", "not_assessable"], "Buy 10, get 1 free at Rs 50", "not_assessable"),
+    (["not_assessable"], "Buy 10, get 1 free at Rs 50", "not_assessable"),
+    (["mismatch"], " ", "not_assessable"),
+    ([], "Buy 10, get 1 free at Rs 50", "not_assessable"),
+])
+def test_scheme_review_preserves_accuracy_and_requires_approved_terms(accuracies, terms, expected):
+    schemes = [{"catalogue_scheme_id": "offer", "accuracy": accuracy,
+                "communicated_terms": "Buy 10, get 2 free at Rs 45"} for accuracy in accuracies]
+    knowledge = {"schemes": [{"id": "offer", "terms": terms}]}
+    row = scheme_communication_review(schemes, knowledge, "assessed")[0]
+    assert row["accuracy"] == expected
+    assert row["communication_status"] == ("Explained" if schemes else "Not explained")
 
 
 @pytest.fixture
@@ -68,6 +92,22 @@ def test_ten_topics_eight_separate_criteria_and_compact_prompt(config, evidence)
     assert inputs["conversation_evidence"] == evidence.model_dump(exclude_none=True)
     assert "input_audio" not in str(payload)
     assert "segment_ids" not in BusinessAnalysisResponse.model_json_schema()["properties"]
+
+
+def test_saved_configuration_uses_current_executive_summary_instructions(config, evidence):
+    saved = config.model_dump(mode="json")
+    saved["modules"][0]["topics"][0]["rule"] = "Retired long summary instructions"
+    current = Configuration.model_validate(saved)
+    payload = messages(current.model_dump(mode="json"), evidence.model_dump(), {}, {})
+    inputs = json.loads(payload[1]["content"].split("\n", 1)[1])
+    overview = next(module for module in inputs["modules"] if module["id"] == "overview")
+    summary = next(topic for topic in overview["topics"] if topic["id"] == "overview.summary")
+    rule = analysis_policy()["modules"][0]["topics"][0]["rule"]
+    assert summary["instructions"] == rule
+    assert "Retired long summary instructions" not in str(payload)
+    assert "2–3 sentences, maximum 60 words" in rule
+    assert "2–3 sentences, maximum 60 words" in payload[0]["content"]
+    assert "visit_summary.summary" in payload[0]["content"]
 
 
 def test_unknowns_scoring_and_no_aggregate_quantities(config, business_analysis):
@@ -233,6 +273,48 @@ def test_all_exports_use_same_selected_run(structured_report):
     assert "evidence" not in exported
 
 
+def test_scheme_mismatch_highlights_only_confirmed_rows_in_ui_and_pdf(structured_report, monkeypatch):
+    from reportlab.lib import colors
+
+    from backend.app.services import report_export
+
+    rows = [
+        {"scheme_name": "Quantity offer", "product_label": "Rava", "configured_terms": "Buy 10, get 1 free",
+         "communicated_terms": "Buy 10, get 2 free", "communication_status": "Explained", "accuracy": "mismatch"},
+        {"scheme_name": "Price offer", "product_label": "Maida", "configured_terms": "Rs 50",
+         "communicated_terms": "Rs 50", "communication_status": "Explained", "accuracy": "matched"},
+        {"scheme_name": "Unclear offer", "product_label": "Flour", "configured_terms": "Rs 50",
+         "communicated_terms": "Discount unclear", "communication_status": "Explained", "accuracy": "not_assessable"},
+    ]
+    structured_report["presentation"]["schemes"]["communication_review"] = rows
+    monkeypatch.setattr(api, "get", lambda *args, **kwargs: deepcopy(structured_report))
+    app = AppTest.from_string(
+        "from frontend.views.report import render_report\nrender_report('session', 'run')"
+    ).run()
+    app.radio(key="report:run:tab").set_value("schemes").run()
+    assert not app.exception
+    html = next(item.value for item in app.markdown if "Quantity offer" in item.value)
+    assert html.count('class="bm-report-row-mismatch"') == 1
+    assert html.count("Terms mismatch") == 1
+    assert "Buy 10, get 1 free" in html and "Buy 10, get 2 free" in html
+    tables = []
+    original_table = report_export.LongTable
+
+    def capture_table(*args, **kwargs):
+        table = original_table(*args, **kwargs)
+        if args[0][0][0].getPlainText() == "Configured scheme":
+            assert args[0][1][1].getPlainText().startswith("Terms mismatch")
+            tables.append(table)
+        return table
+
+    monkeypatch.setattr(report_export, "LongTable", capture_table)
+    assert export_pdf(structured_report).startswith(b"%PDF")
+    assert len(tables) == 1
+    scheme_table = tables[0]
+    highlights = [cmd for cmd in scheme_table._bkgrndcmds if cmd[-1] == colors.HexColor("#FFF0EE")]
+    assert highlights == [("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#FFF0EE"))]
+
+
 def test_report_tabs_filters_and_show_more_use_cached_payload(structured_report, evidence, monkeypatch):
     paths = []
 
@@ -375,11 +457,58 @@ def test_clickable_rows_open_both_details_from_cache(structured_report, monkeypa
         "from frontend.views.report import render_report\nrender_report('session', 'run')"
     ).run()
     app.radio(key="report:run:tab").set_value("competition").run()
-    app.button(key="detail:report:run:competitor_rowsC1").click().run()
+    assert not any("Competitors identified" in m.value or "<h3>Competitive objections" in m.value for m in app.markdown)
+    app.button(key="detail:report:run:market_rowsP1").click().run()
     assert not app.exception
-    assert any(item.value == "Test Competitor" for item in app.subheader)
-    app.run()  # Dismissed dialogs leave the report widgets available.
-    app.button(key="detail:report:run:objection_rowsCO1").click().run()
-    assert not app.exception
+    assert any("Test Competitor" in item.value for item in app.markdown)
     assert any("Retailer objection" in item.value for item in app.markdown)
     assert paths == ["/sessions/session/runs/run/report"]
+
+
+def test_market_rows_combine_competitors_by_actual_product(structured_report):
+    p = structured_report["presentation"]
+    data = p["competitors"]
+    competitor = deepcopy(data["competitor_records"][0])
+    competitor.update(competitor_id="C2", competitor_name="Another Brand", product_label="Competitor pack")
+    objection = deepcopy(data["competitive_objections"][0])
+    objection.update(objection_id="CO2", competitor_id="C2", objection_label="Shelf turnover", resolution="unresolved")
+    first = deepcopy(data["competitive_objections"][0])
+    first["objection_label"] = "Price concern"
+    rows = competitive_market_rows(
+        p["products_and_orders"]["product_matrix"], [*data["competitor_records"], competitor],
+        [first, objection], data["comparable_prices"],
+    )
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["product_label"] == p["products_and_orders"]["product_matrix"][0]["product_label"]
+    assert row["competitor_names"] == "Test Competitor, Another Brand"
+    assert row["objection_labels"] == "Price concern, Shelf turnover"
+    assert row["resolution"] == "unresolved"
+    assert len(row["competitive_objections"]) == 2
+    assert row["competitive_objections"][1]["objection"] == objection["objection"]
+
+
+def test_market_rows_keep_competitors_without_objections_and_unlinked_records(structured_report):
+    p = structured_report["presentation"]
+    data = p["competitors"]
+    competitor = deepcopy(data["competitor_records"][0])
+    competitor.update(competitor_id="uncertain", competitor_name="Unconfirmed", own_product_id=None,
+                      identification_status="uncertain")
+    rows = competitive_market_rows(p["products_and_orders"]["product_matrix"],
+                                   [*data["competitor_records"], competitor], [], [])
+    assert len(rows) == 2
+    assert rows[0]["objection_labels"] == "No objection recorded"
+    assert rows[0]["resolution"] == "not_applicable"
+    assert rows[1]["product_label"] == "Product not linked"
+    assert rows[1]["competitor_names"] == "Unconfirmed (uncertain)"
+
+
+def test_objection_labels_are_dynamic_short_and_backward_compatible(business_analysis):
+    from backend.app.schemas.business_analysis import CompetitiveObjection
+
+    old = business_analysis.competitive_objections[0].model_dump(exclude={"objection_label"})
+    assert CompetitiveObjection.model_validate(old).objection_label is None
+    for name in ("Shelf turnover", "Credit gap", "Seasonal demand shift"):
+        assert CompetitiveObjection.model_validate({**old, "objection_label": name}).objection_label == name
+    with pytest.raises(ValidationError, match="at most three words"):
+        CompetitiveObjection.model_validate({**old, "objection_label": "This objection label is too long"})

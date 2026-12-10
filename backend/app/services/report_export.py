@@ -64,7 +64,7 @@ def business_pdf(report):
     def heading(content):
         write(content, "Heading2")
 
-    def table(headers, rows, widths=None):
+    def table(headers, rows, widths=None, highlight_rows=None):
         if not rows:
             write("No records identified.")
             return
@@ -84,6 +84,11 @@ def business_pdf(report):
                 ]
             )
         )
+        if highlight_rows:
+            grid.setStyle(TableStyle([
+                ("BACKGROUND", (0, index + 1), (-1, index + 1), colors.HexColor("#FFF0EE"))
+                for index in highlight_rows
+            ]))
         story.extend([grid, Spacer(1, 12)])
 
     def records(items, fields=("title", "description")):
@@ -144,7 +149,7 @@ def business_pdf(report):
                         r["product_label"],
                         r["outcome_label"],
                         r.get("order_details") if r["outcome"] == "accepted" else "—",
-                        "\n".join(v for v in (r["driver_label"], r["reason"]) if v),
+                        r["reason"] or "—",
                     ]
                     for r in data["product_matrix"]
                 ],
@@ -162,12 +167,17 @@ def business_pdf(report):
                 [
                     [
                         "\n".join((row["scheme_name"], row["product_label"], row["configured_terms"])),
-                        row["communicated_terms"],
+                        ("Terms mismatch\n" if row.get("accuracy") == "mismatch" else "")
+                        + (row["communicated_terms"] or "—"),
                         row["communication_status"],
                     ]
                     for row in p["schemes"].get("communication_review", [])
                 ],
                 [225, 180, 90],
+                highlight_rows=[
+                    index for index, row in enumerate(p["schemes"].get("communication_review", []))
+                    if row.get("accuracy") == "mismatch"
+                ],
             )
         elif tab["id"] == "retailer":
             for title, group in (
@@ -178,49 +188,38 @@ def business_pdf(report):
                 write(title, "Heading3")
                 records(p["retailer"][group], ("title", "description", "finding_type"))
         elif tab["id"] == "competition":
-            for row in p["competitors"]["competitor_records"]:
-                write(
-                    (row["competitor_name"] or "Unknown competitor") + " · " + row["product_label"],
-                    "Heading3",
+            from backend.app.services.business_report import competitive_market_rows
+
+            data = p["competitors"]
+            rows = data.get("market_rows")
+            if rows is None:
+                rows = competitive_market_rows(
+                    p["products_and_orders"]["product_matrix"], data["competitor_records"],
+                    data["competitive_objections"], data["comparable_prices"],
                 )
-                commercial = row["commercial_details"]
-                table(
-                    ["Detail", "Conversation-reported information"],
-                    [[label(key), val] for key, val in commercial.items()]
-                    + [
-                        ["Identification", row["identification_status"]],
-                        ["Information source", row["information_source"]],
-                        ["Preference reasons", "; ".join(row["preference_reasons"])],
-                    ],
-                    [150, 345],
-                )
-            write("Comparable price intelligence", "Heading3")
             table(
-                ["Product", "Competitor", "Own price", "Competitor price", "Difference / Basis"],
-                [
-                    [
-                        r["product"],
-                        r["competitor"],
-                        r["own_price"],
-                        r["competitor_price"],
-                        f"{r['difference']:+g} {r['currency']} / {r['pricing_unit']} ({label(r['price_type'])})",
-                    ]
-                    for r in p["competitors"]["comparable_prices"]
-                ],
-                [100, 90, 65, 75, 165],
+                ["Product / Pack", "Competitors", "Objection", "Resolution"],
+                [[r["product_label"], r["competitor_names"], r["objection_labels"], r["resolution_label"]]
+                 for r in rows],
+                [125, 130, 140, 100],
             )
-            write("Competitive objections", "Heading3")
-            records(
-                p["competitors"]["competitive_objections"],
-                (
-                    "product_label",
-                    "competitor_name",
-                    "objection",
-                    "salesperson_response",
-                    "resolution_label",
-                    "recommended_response",
-                ),
-            )
+            for row in rows:
+                write(row["product_label"], "Heading3")
+                for competitor in row["competitor_records"]:
+                    write(competitor["competitor_name"] or "Unidentified competitor", "Heading3")
+                    for field, val in competitor["commercial_details"].items():
+                        if val is not None:
+                            write(f"{label(field)}: {val}")
+                    write("Preference reasons: " + "; ".join(competitor["preference_reasons"]))
+                    write(f"Identification: {competitor['identification_label']}; "
+                          f"information source: {competitor['information_source_label']}.")
+                records(row["competitive_objections"], (
+                    "objection", "salesperson_response", "resolution_label", "recommended_response",
+                ))
+                for price in row["comparable_prices"]:
+                    write(f"{price['competitor']}: {price['currency']} {price['own_price']:g} versus "
+                          f"{price['competitor_price']:g} / {price['pricing_unit']}; "
+                          f"difference {price['difference']:+g} ({label(price['price_type'])}).")
             write(
                 "Commercial information is conversation-reported. Suggested responses are AI recommendations."
             )

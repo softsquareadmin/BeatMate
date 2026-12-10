@@ -54,9 +54,14 @@ def card(title, key, subtitle=None, header_action=None):
         yield selected
 
 
-def table(headers, rows):
+def table(headers, rows, *, highlight_rows=None):
     head = "".join(f"<th>{text(value)}</th>" for value in headers)
-    body = "".join("<tr>" + "".join(f"<td>{value}</td>" for value in row) + "</tr>" for row in rows)
+    highlighted = set(highlight_rows or [])
+    body = "".join(
+        ('<tr class="bm-report-row-mismatch">' if index in highlighted else "<tr>")
+        + "".join(f"<td>{value}</td>" for value in row) + "</tr>"
+        for index, row in enumerate(rows)
+    )
     st.markdown(
         f'<div class="bm-report-table"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>',
         unsafe_allow_html=True,

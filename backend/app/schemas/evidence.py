@@ -4,7 +4,7 @@ from pydantic import Field, model_validator
 
 from backend.app.schemas.configuration import StrictModel
 
-EVIDENCE_SCHEMA_VERSION = "3.0"
+EVIDENCE_SCHEMA_VERSION = "4.0"
 
 
 class Speaker(StrictModel):
@@ -23,6 +23,16 @@ class Segment(StrictModel):
     )
     detected_language: str
     uncertainty_notes: str
+    start_seconds: float | None = Field(default=None, ge=0, description="Speech onset in the original recording; null if uncertain.")
+    end_seconds: float | None = Field(default=None, ge=0, description="Speech end in the original recording; null if uncertain.")
+
+    @model_validator(mode="after")
+    def timestamp_bounds(self):
+        if (self.start_seconds is None) != (self.end_seconds is None):
+            raise ValueError("Segment timestamps must both be present or both null")
+        if self.start_seconds is not None and self.end_seconds <= self.start_seconds:
+            raise ValueError("Segment end must be after its start")
+        return self
 
     @model_validator(mode="before")
     @classmethod
@@ -32,7 +42,7 @@ class Segment(StrictModel):
             original = value.pop("original_text", None)
             if "original_excerpt" not in value and original is not None:
                 value["original_excerpt"] = original if value.get("uncertainty_notes") else None
-            return {k: v for k, v in value.items() if k not in {"start_seconds", "end_seconds"}}
+            return value
         return value
 
 
@@ -68,6 +78,9 @@ class EvidencePackage(StrictModel):
             raise ValueError("Transcript references an unknown speaker")
         if any(set(o.segment_ids) - segments for o in self.observations):
             raise ValueError("Audio observation references unknown evidence")
+        starts = [s.start_seconds for s in self.segments if s.start_seconds is not None]
+        if starts != sorted(starts):
+            raise ValueError("Timed segments must follow recording order")
         if not self.complete:
             raise ValueError(
                 "Incomplete transcription: use a shorter recording or a deployment with a larger output limit"

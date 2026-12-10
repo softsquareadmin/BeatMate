@@ -96,16 +96,18 @@ def test_evidence_role_validation(evidence, config):
         validate_evidence(evidence, config.model_dump()["roles"])
 
 
-def test_evidence_has_no_timestamps_and_reads_legacy_packages(evidence):
+def test_evidence_restores_timestamps_and_reads_untimed_packages(evidence):
     data = evidence.model_dump()
     data["coverage_end_seconds"] = 999
-    data["segments"][0].update(start_seconds=20, end_seconds=10)
+    data["segments"][0].update(start_seconds=10, end_seconds=20)
     restored = EvidencePackage.model_validate(data)
-    assert restored == evidence
+    assert restored.segments[0].start_seconds == 10
+    assert restored.segments[0].end_seconds == 20
+    assert restored.segments[1].start_seconds is None
     assert data["coverage_end_seconds"] == 999
-    for field in ("coverage_end_seconds", "start_seconds", "end_seconds"):
-        assert field not in json.dumps(EvidencePackage.model_json_schema())
-        assert field not in json.dumps(restored.model_dump())
+    assert "coverage_end_seconds" not in json.dumps(EvidencePackage.model_json_schema())
+    assert "coverage_end_seconds" not in restored.model_dump()
+    assert EvidencePackage.model_validate(evidence.model_dump()) == evidence
 
 
 def test_incomplete_transcript_rejected(evidence):

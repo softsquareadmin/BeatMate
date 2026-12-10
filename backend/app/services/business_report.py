@@ -36,6 +36,13 @@ def scheme_communication_review(schemes, knowledge, assessment):
             else "Not applicable" if assessment == "not_applicable"
             else "Not assessable"
         )
+        accuracies = {s.get("accuracy", "not_assessable") for s in matched}
+        accuracy = (
+            "not_assessable" if not (configured.get("terms") or "").strip()
+            else "mismatch" if "mismatch" in accuracies
+            else "matched" if accuracies == {"matched"}
+            else "not_assessable"
+        )
         review.append({
             "catalogue_scheme_id": configured["id"],
             "scheme_name": configured.get("name", "Unnamed scheme"),
@@ -43,8 +50,63 @@ def scheme_communication_review(schemes, knowledge, assessment):
             "configured_terms": configured.get("terms") or "Not specified",
             "communicated_terms": "\n".join(s["communicated_terms"] for s in matched) or None,
             "communication_status": status,
+            "accuracy": accuracy,
         })
     return review
+
+
+def competitive_market_rows(products, competitors, objections, prices):
+    own_products = {p["product_id"]: p for p in products}
+    by_competitor = {c["competitor_id"]: c for c in competitors}
+    groups = {}
+
+    def group(product_id, fallback):
+        key = product_id if product_id in own_products else "unlinked:" + fallback
+        if key not in groups:
+            groups[key] = {
+                "row_id": key, "product_id": product_id,
+                "product_label": own_products[product_id]["product_label"]
+                if product_id in own_products else "Product not linked",
+                "competitor_records": [], "competitive_objections": [],
+                "comparable_prices": [p for p in prices if product_id and p["product_id"] == product_id],
+            }
+        return groups[key]
+
+    def add_competitor(row, competitor):
+        if competitor and competitor not in row["competitor_records"]:
+            row["competitor_records"].append(competitor)
+
+    for competitor in competitors:
+        related = {o["product_id"] for o in objections
+                   if o["competitor_id"] == competitor["competitor_id"] and o["product_id"] in own_products}
+        if competitor["own_product_id"] in own_products:
+            related.add(competitor["own_product_id"])
+        for product_id in sorted(related) if related else [None]:
+            add_competitor(group(product_id, competitor["competitor_id"]), competitor)
+    for objection in objections:
+        competitor = by_competitor.get(objection["competitor_id"])
+        product_id = objection["product_id"] or (competitor or {}).get("own_product_id")
+        row = group(product_id, objection["competitor_id"] or objection["objection_id"])
+        row["competitive_objections"].append(objection)
+        add_competitor(row, competitor)
+    for row in groups.values():
+        names = [
+            (c["competitor_name"] or "Unidentified competitor")
+            + (" (uncertain)" if c["identification_status"] == "uncertain" else "")
+            for c in row["competitor_records"]
+        ]
+        row["competitor_names"] = ", ".join(dict.fromkeys(names)) or "Not identified"
+        row["objection_labels"] = ", ".join(dict.fromkeys(
+            o.get("objection_label") or "View objection" for o in row["competitive_objections"]
+        )) or "No objection recorded"
+        resolutions = {o["resolution"] for o in row["competitive_objections"]}
+        row["resolution"] = (
+            "not_applicable" if not resolutions else "unresolved" if "unresolved" in resolutions
+            else "partially_resolved" if "partially_resolved" in resolutions
+            else "resolved" if resolutions == {"resolved"} else "unknown"
+        )
+        row["resolution_label"] = label(row["resolution"])
+    return list(groups.values())
 
 
 def product_label(product):
@@ -227,6 +289,7 @@ def build_business_report(config, result, knowledge, policy):
         }
         for o in data["competitive_objections"]
     ]
+    prices = comparable_prices(products, data["competitors"], knowledge)
     criteria = {c.id: c for c in config.criteria}
     evaluations = [
         {
@@ -311,8 +374,9 @@ def build_business_report(config, result, knowledge, policy):
         },
         "competitors": {
             "competitor_records": competitors,
-            "comparable_prices": comparable_prices(products, data["competitors"], knowledge),
+            "comparable_prices": prices,
             "competitive_objections": objections,
+            "market_rows": competitive_market_rows(matrix, competitors, objections, prices),
         },
         "performance": {
             "overall_score": metrics["overall_score"],

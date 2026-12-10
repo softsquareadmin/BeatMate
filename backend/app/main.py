@@ -178,6 +178,16 @@ def stored_export(session_id: UUID, run_id: UUID, db: DB, format: str = "json"):
     )
 
 
+@app.get("/api/sessions/{session_id}/runs/{run_id}/concern-audio")
+def stored_concern_audio(session_id: UUID, run_id: UUID, db: DB, row_id: str = Query(min_length=1)):
+    from backend.app.services.concern_audio import concern_audio
+
+    return Response(
+        concern_audio(db, session_id, run_id, row_id), media_type="audio/wav",
+        headers={"Cache-Control": "private, no-store", "Content-Disposition": 'inline; filename="concern.wav"'},
+    )
+
+
 @app.post("/api/configurations/validate")
 def validate_configuration(payload: dict):
     from backend.app.schemas.configuration import Configuration

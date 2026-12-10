@@ -193,7 +193,7 @@ class Pipeline:
                 )
             del data, messages
             self.stage("validating_evidence")
-            validate_evidence(package, run.config_snapshot["roles"])
+            validate_evidence(package, run.config_snapshot["roles"], audio.duration_seconds)
             with Session(self.engine) as db:
                 fenced(db, self.job_id, self.token)
                 evidence_row = EvidenceRow(
@@ -224,6 +224,8 @@ class Pipeline:
                             session_id=session.id,
                             segment_id=segment.segment_id,
                             speaker_id=segment.speaker_id,
+                            start_seconds=segment.start_seconds,
+                            end_seconds=segment.end_seconds,
                             data=segment.model_dump(),
                         )
                     )
@@ -247,7 +249,7 @@ class Pipeline:
                 "Evidence exceeds the selected reasoning model's context budget. Choose a larger-context deployment."
             )
         result, metrics = self.analyze_business(
-            alias, messages, model, run, session, job.attempt, config, audio,
+            alias, messages, model, run, session, job.attempt, config, audio, package,
         )
         self.stage("calculating_scores")
         metrics_summary = business_metrics(result, config)
@@ -284,14 +286,14 @@ class Pipeline:
             db.get(Conversation, session.id).status = "completed"
             db.commit()
 
-    def analyze_business(self, alias, messages, model, run, session, attempt, config, audio):
+    def analyze_business(self, alias, messages, model, run, session, attempt, config, audio, evidence=None):
         request = messages
         for correction in range(MAX_VALIDATION_RETRIES + 1):
             try:
                 return self.call(
                     alias, "pass2", request, BusinessAnalysisResponse, model, run.id, session.id,
                     attempt + correction,
-                    validator=lambda result: validate_response(result, config, run.knowledge_snapshot),
+                    validator=lambda result: validate_response(result, config, run.knowledge_snapshot, evidence),
                 )
             except AppError as error:
                 invalid = getattr(error, "invalid_analysis", None)

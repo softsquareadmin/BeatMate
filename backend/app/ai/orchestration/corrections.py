@@ -8,9 +8,9 @@ from backend.app.core.errors import AppError
 MAX_VALIDATION_RETRIES = 2
 
 
-def validate_response(output, config, knowledge):
+def validate_response(output, config, knowledge, evidence=None):
     try:
-        return validate_business(deepcopy(output), config, knowledge)
+        return validate_business(deepcopy(output), config, knowledge, evidence)
     except AppError as error:
         # Only errors from business validation qualify for a correction call.
         error.invalid_analysis = output.model_dump(mode="json")

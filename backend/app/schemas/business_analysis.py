@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from backend.app.schemas.analysis import Evaluation
 from backend.app.schemas.configuration import StrictModel
@@ -137,9 +137,24 @@ class CompetitiveObjection(StrictModel):
     competitor_id: str | None
     product_id: str | None
     objection: str = Field(min_length=1)
+    objection_label: str | None = Field(
+        default=None, min_length=1,
+        description="A model-named objection category of one to three words; no predefined taxonomy.",
+    )
+    concern_segment_ids: list[str] = Field(
+        default_factory=list,
+        description="Exact stored segment IDs where the retailer voices this competitor concern; never invented timestamps.",
+    )
     salesperson_response: str | None
     resolution: Literal["resolved", "partially_resolved", "unresolved", "unknown"]
     recommended_response: str | None
+
+    @field_validator("objection_label")
+    @classmethod
+    def concise_label(cls, value):
+        if value is not None and len(value.split()) > 3:
+            raise ValueError("Objection labels must contain at most three words")
+        return value
 
 
 class CoachingItem(StrictModel):
