@@ -221,7 +221,7 @@ def render_section(data, params=None, revision=""):
     if data["section"] == "overview":
         from frontend.components.overview import render as render_overview
 
-        render_overview(data)
+        render_overview(data, params)
         return
     if data["section"] == "salespersons":
         from frontend.components.salesperson import render as render_salesperson
@@ -287,7 +287,9 @@ def render():
                 continue
             with tab:
                 cache_revision = (
-                    revision + ":product-intelligence-v1"
+                    revision + ":overview-product-outcomes-v2"
+                    if name == "overview"
+                    else revision + ":product-intelligence-v1"
                     if name == "products"
                     else revision + ":scheme-intelligence-v1"
                     if name == "schemes"

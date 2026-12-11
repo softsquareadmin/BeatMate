@@ -1,6 +1,7 @@
 """Executive Overview cards. All values come from the shared analytics service."""
 
 from html import escape
+from textwrap import wrap
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -177,6 +178,66 @@ def product_matrix(rows):
     st.caption(f"Grey markers: fewer than {policy()['minimum_sample']} conversations. Reference lines: 50%.")
 
 
+def product_outcome_heatmap(rows, outcome):
+    if not rows:
+        st.info(f"No {outcome} products in the demo data for these filters.")
+        return
+    products = list(dict.fromkeys(row["key"] for row in rows))
+    territories = list(dict.fromkeys(row["territory"] for row in rows))
+    names = {row["key"]: row["name"] for row in rows}
+    limited = {row["key"] for row in rows if not row["sufficient"]}
+    cells = {(row["key"], row["territory"]): row for row in rows}
+    z, text, customdata = [], [], []
+    for product in products:
+        values, labels, details = [], [], []
+        for territory in territories:
+            row = cells[(product, territory)]
+            values.append(row["rate"])
+            rate = f"{row['rate']:.1f}".removesuffix(".0") if row["rate"] is not None else None
+            labels.append(f"{rate}%<br>{row['count']}/{row['discussed']}" if rate is not None else "")
+            details.append([escape(row["name"]), row["count"], row["discussed"]])
+        z.append(values)
+        text.append(labels)
+        customdata.append(details)
+    accepted = outcome == "accepted"
+    colors = ["#F0F9F4", "#BCE6CD", "#65BD91", "#217A52"] if accepted else [
+        "#FFF4F2", "#F8CCC5", "#EA8B83", "#B93D46",
+    ]
+    fig = go.Figure(go.Heatmap(
+        z=z, x=territories, y=products, text=text, customdata=customdata,
+        texttemplate="%{text}", textfont=dict(size=11), colorscale=colors,
+        zmin=0, zmax=100, xgap=3, ygap=3, hoverongaps=False,
+        colorbar=dict(orientation="h", thickness=9, len=1, x=0.5, xanchor="center", y=-0.06,
+                      yanchor="top", tickvals=[0, 50, 100], ticksuffix="%", outlinewidth=0),
+        hovertemplate="%{customdata[0]}<br>%{x}<br>%{z:.1f}% " + outcome
+                      + "<br>%{customdata[1]} of %{customdata[2]} discussions<extra></extra>",
+    ))
+    for row in rows:
+        if row["rate"] is None:
+            fig.add_annotation(x=row["territory"], y=row["key"], text="—", showarrow=False,
+                               font=dict(size=13, color="#8D99AB"))
+    fig.update_layout(
+        height=440, margin=dict(l=150, r=8, t=65, b=58),
+        font=dict(family="Inter, sans-serif", size=11, color="#263650"),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#F3F5F9",
+    )
+    fig.update_xaxes(side="top", tickangle=0, automargin=True, fixedrange=True,
+                     tickfont_size=10, title=None)
+    fig.update_yaxes(
+        autorange="reversed", tickmode="array", tickvals=products,
+        ticktext=["<br>".join(escape(line) for line in wrap(names[key], width=22))
+                  + (" *" if key in limited else "") for key in products],
+        tickfont_size=11, automargin=True, fixedrange=True, title=None,
+    )
+    with st.container(key="overview_heatmap_" + outcome):
+        st.plotly_chart(fig, width="stretch", key="overview_" + outcome + "_heatmap",
+                        config={"displayModeBar": False, "responsive": True})
+    tone = "green" if accepted else "red"
+    st.caption(f"Demo data · Darker {tone} = higher {outcome} rate. Cells show % and count/discussions. "
+               "— = no discussions. Rates include unknown outcomes in the denominator."
+               + (f" * Fewer than {policy()['minimum_sample']} demo conversations." if limited else ""))
+
+
 def retailer_bars(rows):
     rows = rows[:5][::-1]
     if not rows:
@@ -255,7 +316,7 @@ def skill_bars(rows):
     st.caption("Compatible scoring definitions only. Grey bars: limited sample; hover for assessment counts.")
 
 
-def render(data):
+def render(data, params=None):
     kpis(data["metrics"])
     with st.container(border=True, key="overview_signals"):
         heading("Market Signals & Actionable Insights", "", "bulb")
@@ -286,12 +347,24 @@ def render(data):
                 on_click=navigate,
                 args=(target, signal["filters"]),
             )
+    from backend.app.services.demo_analytics import request
+    from frontend.components.analytics import cached
+
+    demo_revision = request("/analytics/version")["version"] + ":product-territory-outcomes-v1"
+    heatmaps = cached("/analytics/product-outcomes", params or data["period"], demo_revision, "demo")
     d = data["datasets"]
-    for pair in (("product", "retailer"), ("threat", "skills")):
+    for pair in (("accepted", "rejected"), ("product", "retailer"), ("threat", "skills")):
         columns = st.columns(2, gap="medium")
         for column, kind in zip(columns, pair, strict=True):
             with column, st.container(border=True, key="overview_card_" + kind):
-                if kind == "product":
+                if kind in {"accepted", "rejected"}:
+                    heading(
+                        "Most Accepted Products" if kind == "accepted" else "Most Rejected Products",
+                        f"Demo data · Top 6 products by {kind} count", "box",
+                    )
+                    product_outcome_heatmap(heatmaps[kind], kind)
+                    continue
+                elif kind == "product":
                     heading(
                         "Product Opportunity Matrix", "Discussion frequency vs. purchase acceptance", "box"
                     )

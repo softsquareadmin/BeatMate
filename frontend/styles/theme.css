@@ -891,3 +891,8 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
   .st-key-platform_settings_header > [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]{width:100%!important;flex:1 1 100%!important;min-width:0!important}
   .st-key-platform_data_preferences{justify-content:flex-start;flex-wrap:wrap!important}
 }
+
+/* Product-by-territory heatmaps retain readable labels on small screens. */
+[class*="st-key-overview_heatmap_"]{overflow-x:auto;max-width:100%}
+[class*="st-key-overview_heatmap_"] [data-testid="stPlotlyChart"]{min-width:520px;max-width:none!important}
+[class*="st-key-overview_heatmap_"] > [data-testid="stElementContainer"]{min-width:520px}

@@ -169,3 +169,48 @@ def test_switching_data_source_keeps_demo_and_live_filters_separate(monkeypatch)
     assert not any(e.label == "About this demo" for e in app.expander)
     assert len(app.tabs) == 7
     cached.clear()
+
+
+def test_product_outcome_heatmaps_use_demo_records_and_respect_filters():
+    filters = AnalyticsFilters.model_validate(PERIOD)
+    records = demo.topic(demo.select(filters), "products", filters)
+    maps = demo.request("/analytics/product-outcomes", PERIOD)
+    assert set(maps) == {"accepted", "rejected"}
+    for outcome, cells in maps.items():
+        assert len({cell["key"] for cell in cells}) == 6
+        assert len({cell["territory"] for cell in cells}) > 1
+        for cell in cells:
+            observed = [row for row in records if row["product_key"] == cell["key"]
+                        and row["territory"] == cell["territory"]]
+            assert cell["discussed"] == len(observed)
+            assert cell["count"] == sum(row["item"]["outcome"] == outcome for row in observed)
+            assert cell["rate"] == analytics.ratio(cell["count"], len(observed))
+    scoped = demo.request("/analytics/product-outcomes", {**PERIOD, "territory": "Salem"})
+    assert all(cell["territory"] == "Salem" for cells in scoped.values() for cell in cells)
+    empty = demo.request("/analytics/product-outcomes", {"start": "2099-01-01", "end": "2099-01-31"})
+    assert empty == {"accepted": [], "rejected": []}
+
+
+def test_overview_heatmaps_use_demo_records_even_when_surrounding_overview_is_empty(monkeypatch):
+    import json
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("The product heatmaps must use demo records without reading live sessions")
+
+    monkeypatch.setattr(api, "get", forbidden)
+    cached.clear()
+    app = AppTest.from_string(
+        "from frontend.components.overview import render\n"
+        "from backend.app.services.analytics import build, SECTION_TOPICS\n"
+        "from backend.app.schemas.analytics import AnalyticsFilters\n"
+        "f = AnalyticsFilters(start='2026-11-11', end='2026-12-10')\n"
+        "data = build('overview', f, [], {key: [] for key in SECTION_TOPICS['overview']})\n"
+        "render(data.model_dump(mode='json'))", default_timeout=30,
+    ).run()
+    assert not app.exception
+    charts = [json.loads(chart.proto.spec) for chart in app.get("plotly_chart")]
+    assert len(charts) == 2
+    assert all(chart["data"][0]["type"] == "heatmap" for chart in charts)
+    assert all(len(chart["data"][0]["z"]) == 6 for chart in charts)
+    assert all(any("Naga" in name for name in chart["layout"]["yaxis"]["ticktext"]) for chart in charts)
+    cached.clear()

@@ -167,6 +167,15 @@ def request(path, params=None):
             raise AppError("Unknown demo topic", 404)
         rows = sorted(topic(visits, name, f), key=lambda r: (r["day"], r["session_id"]), reverse=True)
         return [{**r, "total": len(rows)} for r in rows[(page-1)*25:page*25]]
+    if section == "product-outcomes":
+        products = topic(visits, "products", f)
+        rankings = analytics.overview_panels(conversations(visits), {"products": products})
+        return {
+            outcome: analytics.product_outcome_heatmap_cells(
+                products, rankings[f"most_{outcome}_products"], outcome,
+            )
+            for outcome in ("accepted", "rejected")
+        }
     if section not in analytics.SECTION_TOPICS:
         raise AppError("Unknown demo analytics section", 404)
     names = analytics.SECTION_TOPICS[section]

@@ -455,3 +455,62 @@ def test_products_ui_summary_filter_and_drilldown(business_analysis, monkeypatch
         path == "/analytics/details/products" and params.get("product") == key for path, params in calls
     )
     ui.cached.clear()
+
+
+def test_overview_outcome_heatmaps_rank_counts_and_keep_unknowns_in_denominators():
+    def records(product, outcomes):
+        return [
+            {"product_key": product, "session_id": f"{product}-{index}",
+             "item": {"product_id": product, "brand": "Brand", "product_name": product,
+                      "pack_size": "500g", "outcome": outcome}}
+            for index, outcome in enumerate(outcomes)
+        ]
+
+    products = (
+        records("A", ["accepted"] * 10 + ["unknown"] * 10)
+        + records("B", ["accepted"] * 9)
+        + records("C", ["rejected"] * 4 + ["deferred"] * 3 + ["unknown"] * 3)
+        + records("D", ["unknown"] * 5)
+    )
+    panels = a.overview_panels([conversation(product_assessable=44)], {"products": products})
+    accepted = panels["most_accepted_products"]
+    assert [row["key"] for row in accepted] == ["A", "B"]
+    assert accepted[0]["count"] == 10
+    assert accepted[0]["rate"] == 50
+    assert accepted[1]["rate"] == 100
+    rejected = panels["most_rejected_products"]
+    assert len(rejected) == 1 and rejected[0]["key"] == "C"
+    assert rejected[0]["count"] == 4
+    assert rejected[0]["rate"] == 40
+    assert rejected[0]["discussed"] == 10
+    assert a.overview_panels([], {})["most_accepted_products"] == []
+    assert a.overview_panels([], {})["most_rejected_products"] == []
+
+
+def test_overview_outcome_heatmaps_bound_results_and_break_ties_consistently():
+    products = [
+        {"key": str(i), "name": f"Product {i}", "discussed": 1,
+         "accepted": 1, "rejected": 0, "sufficient": False}
+        for i in reversed(range(8))
+    ]
+    ranked = a.product_outcome_rankings(products, "accepted")
+    assert [row["name"] for row in ranked] == [f"Product {i}" for i in range(6)]
+    assert all(not row["sufficient"] for row in ranked)
+    assert a.product_outcome_rankings(products, "rejected") == []
+
+
+def test_product_heatmaps_distinguish_absent_discussions_from_zero_outcomes():
+    rows = [
+        {"product_key": "A", "territory": "North", "item": {"outcome": "accepted"}},
+        {"product_key": "A", "territory": "North", "item": {"outcome": "unknown"}},
+        {"product_key": "A", "territory": "South", "item": {"outcome": "rejected"}},
+        {"product_key": "B", "territory": "East", "item": {"outcome": "accepted"}},
+    ]
+    ranked = [{"key": "A", "name": "Product A", "sufficient": False}]
+    cells = a.product_outcome_heatmap_cells(rows, ranked, "accepted")
+    by_territory = {row["territory"]: row for row in cells}
+    assert by_territory["North"]["rate"] == 50
+    assert by_territory["South"]["rate"] == 0
+    assert by_territory["South"]["discussed"] == 1
+    assert by_territory["East"]["rate"] is None
+    assert by_territory["East"]["discussed"] == 0

@@ -450,6 +450,34 @@ SECTION_TOPICS = {
 }
 
 
+def product_outcome_rankings(products, outcome):
+    """Rank observed outcomes by count; rates retain all product discussions."""
+    return sorted(
+        [
+            {"key": row["key"], "name": row["name"], "count": row[outcome],
+             "discussed": row["discussed"], "rate": ratio(row[outcome], row["discussed"]),
+             "sufficient": row["sufficient"]}
+            for row in products if row[outcome] > 0
+        ],
+        key=lambda row: (-row["count"], -row["rate"], row["name"], row["key"]),
+    )[:6]
+
+
+def product_outcome_heatmap_cells(records, ranked, outcome):
+    """Product-by-territory rates; an absent discussion stays unavailable, not zero."""
+    territories = sorted({row.get("territory") or "Unknown" for row in records})
+    grouped = group(records, lambda row: (row["product_key"], row.get("territory") or "Unknown"))
+    return [
+        {"key": product["key"], "name": product["name"], "territory": territory,
+         "count": sum(row["item"].get("outcome") == outcome for row in observed),
+         "discussed": len(observed),
+         "rate": ratio(sum(row["item"].get("outcome") == outcome for row in observed), len(observed)),
+         "sufficient": product["sufficient"]}
+        for product in ranked for territory in territories
+        for observed in [grouped.get((product["key"], territory), [])]
+    ]
+
+
 def overview_panels(conversations, topics):
     """Small executive datasets, preserving session grain and rubric compatibility."""
     products = topics.get("products", [])
@@ -502,6 +530,8 @@ def overview_panels(conversations, topics):
         profile.append({**selected, "multiple_definitions": len(rows) > 1})
     return {
         "product_matrix": product_rows,
+        "most_accepted_products": product_outcome_rankings(product_rows, "accepted"),
+        "most_rejected_products": product_outcome_rankings(product_rows, "rejected"),
         "threat_matrix": threat_rows,
         "skill_profile": sorted(profile, key=lambda r: -r["score"]),
     }
