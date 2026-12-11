@@ -287,9 +287,9 @@ def render():
                 continue
             with tab:
                 cache_revision = (
-                    revision + ":overview-product-outcomes-v2"
+                    revision + ":overview-product-opportunities-v1"
                     if name == "overview"
-                    else revision + ":product-intelligence-v1"
+                    else revision + ":product-intelligence-opportunity-table-v2"
                     if name == "products"
                     else revision + ":scheme-intelligence-v1"
                     if name == "schemes"

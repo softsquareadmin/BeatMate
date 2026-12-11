@@ -395,7 +395,6 @@ def _competitors(p, key, nested, session_id=None, run_id=None, audio_available=T
                 st.audio(st.session_state[cache_key], format="audio/wav", autoplay=True)
         except api.APIError as error:
             st.warning(str(error))
-    note("Resolution means the objection was settled; a salesperson response alone does not establish resolution.")
     return pending
 
 

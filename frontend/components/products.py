@@ -8,7 +8,7 @@ import streamlit as st
 
 from backend.app.repositories.common import organization_id
 from frontend.components import analytics as ui
-from frontend.components.overview import heading, icon, plot
+from frontend.components.overview import heading, icon, plot, product_opportunities
 
 OUTCOMES = ("accepted", "rejected", "deferred", "discussed_only", "unknown")
 COLORS = {
@@ -69,133 +69,6 @@ def select_product(key):
             open_detail(points[0]["customdata"][0])
 
     return selected
-
-
-def matrix_label_positions(rows):
-    """Label a few well-supported products only where a short name fits safely.
-
-    Use conservative bounds for the narrow mobile plot, keeping labels away
-    from every marker and from other labels. Full names remain in tooltips.
-    """
-    labels, occupied = {}, []
-    for row in sorted(rows, key=lambda r: (-r["conversations"], r["name"])):
-        if not row["sufficient"] or len(labels) >= 3:
-            continue
-        x, y = row["frequency"], row["acceptance"]
-        for left, bottom in ((x - 43, y + 5), (x - 43, y - 15), (x + 5, y + 5), (x + 5, y - 15)):
-            right, top = left + 38, bottom + 10
-            if left < 0 or right > 100 or bottom < 0 or top > 100:
-                continue
-            if any(
-                left - 2 <= p["frequency"] <= right + 2 and bottom - 2 <= p["acceptance"] <= top + 2
-                for p in rows
-            ):
-                continue
-            if any(
-                not (right + 3 < a or left - 3 > c or top + 3 < b or bottom - 3 > d)
-                for a, b, c, d in occupied
-            ):
-                continue
-            name = row["name"]
-            labels[row["key"]] = {
-                "x": left,
-                "y": bottom,
-                "text": name if len(name) <= 18 else name[:17] + "…",
-            }
-            occupied.append((left, bottom, right, top))
-            break
-    return labels
-
-
-def opportunity_matrix(rows, settings):
-    rows = [r for r in rows if r["frequency"] is not None][:12]
-    if not rows:
-        st.info("No assessable product discussions in this period.")
-        return
-    fx, fy = settings["frequency_threshold"], settings["acceptance_threshold"]
-    fig = go.Figure()
-    for x0, x1, y0, y1, color, text in (
-        (0, fx, fy, 100, "#E5EFFF", "Expand product reach"),
-        (fx, 100, fy, 100, "#E0F3E8", "Strong performers"),
-        (0, fx, 0, fy, "#EDF0F5", "Low traction"),
-        (fx, 100, 0, fy, "#FCE8E6", "Conversion opportunity"),
-    ):
-        fig.add_shape(type="rect", x0=x0, x1=x1, y0=y0, y1=y1, fillcolor=color, line_width=0, layer="below")
-        fig.add_annotation(
-            x=(x0 + x1) / 2, y=(fy + 100) / 2 if y1 == 100 else 8, text=text, showarrow=False, font_size=10
-        )
-    labels = matrix_label_positions(rows)
-    for row in rows:
-        color = {
-            None: "#98A2B1",
-            "strong": "#279666",
-            "expand": "#2979DB",
-            "conversion": "#CB6570",
-            "low": "#8D97A7",
-        }[row["classification"]]
-        outcomes = " · ".join(f"{kind.replace('_', ' ')}: {row[kind]}" for kind in OUTCOMES)
-        fig.add_trace(
-            go.Scatter(
-                x=[row["frequency"]],
-                y=[row["acceptance"]],
-                mode="markers",
-                name=row["name"],
-                marker=dict(
-                    size=min(24, 11 + row["conversations"] ** 0.5),
-                    color=color,
-                    symbol="circle" if row["sufficient"] else "circle-open",
-                    line=dict(color="white" if row["sufficient"] else "#8D99AB", width=1.8),
-                ),
-                customdata=[
-                    [
-                        row["key"],
-                        row["name"],
-                        row["conversations"],
-                        row["sample"],
-                        row["discussed"],
-                        outcomes,
-                        "Sufficient sample"
-                        if row["sufficient"]
-                        else "Insufficient sample for classification",
-                    ]
-                ],
-                hovertemplate="%{customdata[1]}<br>Discussion frequency: %{x:.1f}%<br>Acceptance: %{y:.1f}%<br>%{customdata[2]} / %{customdata[3]} assessable conversations<br>%{customdata[4]} product records<br>%{customdata[5]}<br>%{customdata[6]}<extra></extra>",
-            )
-        )
-        if row["key"] in labels:
-            label = labels[row["key"]]
-            fig.add_annotation(
-                x=label["x"],
-                y=label["y"],
-                text=escape(label["text"]),
-                showarrow=False,
-                xanchor="left",
-                yanchor="bottom",
-                font=dict(size=10, color="#263650"),
-            )
-    fig.update_xaxes(
-        range=[-3, 103],
-        tickvals=[0, 25, 50, 75, 100],
-        ticksuffix="%",
-        title="Discussion frequency",
-        gridcolor="white",
-    )
-    fig.update_yaxes(
-        range=[-3, 103],
-        tickvals=[0, 25, 50, 75, 100],
-        ticksuffix="%",
-        title="Acceptance rate",
-        gridcolor="white",
-    )
-    plot(
-        fig,
-        "product_opportunity_plot",
-        on_select=select_product("product_opportunity_plot"),
-        selection_mode="points",
-    )
-    st.caption(
-        f"Hover or tap a point for its full name and counts. Grey outlines: fewer than {settings['minimum_sample']} conversations or known outcomes. Reference lines: {fx:g}% frequency / {fy:g}% acceptance."
-    )
 
 
 def performance(rows, key="product_performance_plot", limit=5, interactive=True):
@@ -391,15 +264,18 @@ def details(params, revision, product="", mode="product"):
 def render(data, params, revision):
     kpis(data)
     d = data["datasets"]
-    for kinds in (("matrix", "performance"), ("barriers", "insights")):
+    for kinds in (("opportunities", "performance"), ("barriers", "insights")):
         columns = st.columns(2, gap="medium")
         for column, kind in zip(columns, kinds, strict=True):
             with column, st.container(border=True, key="product_card_" + kind):
-                if kind == "matrix":
+                if kind == "opportunities":
                     heading(
-                        "Product Opportunity Matrix", "Discussion frequency vs. purchase acceptance", "box"
+                        "Product Opportunities", "Where to focus next, with products needing action first", "box"
                     )
-                    opportunity_matrix(d["product_opportunities"], d["product_policy"][0])
+                    product_opportunities(
+                        d["product_opportunities"], on_select=open_detail, key_prefix="products",
+                        settings=d["product_policy"][0],
+                    )
                     st.button(
                         "View product opportunity details →",
                         key="product_view_opportunity",

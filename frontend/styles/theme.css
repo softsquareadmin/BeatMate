@@ -896,3 +896,21 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
 [class*="st-key-overview_heatmap_"]{overflow-x:auto;max-width:100%}
 [class*="st-key-overview_heatmap_"] [data-testid="stPlotlyChart"]{min-width:520px;max-width:none!important}
 [class*="st-key-overview_heatmap_"] > [data-testid="stElementContainer"]{min-width:520px}
+
+/* Overview opportunities keep complete names and supporting counts visible. */
+:is(.st-key-overview_product_opportunities,.st-key-products_product_opportunities){max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px;gap:0!important;max-width:100%}
+.bm-opportunity-grid{display:grid;grid-template-columns:minmax(140px,1.6fr) minmax(92px,1fr) minmax(92px,1fr) minmax(132px,1.35fr);min-width:520px;font-size:12px;line-height:1.5;color:var(--ink)}
+.bm-opportunity-grid > span{padding:12px 10px;min-width:0;overflow-wrap:anywhere;align-self:center}
+.bm-opportunity-grid strong{font-weight:600}.bm-opportunity-grid b{font-weight:600;font-variant-numeric:tabular-nums}
+.bm-opportunity-grid small{display:block;font-size:10px;line-height:1.5;color:var(--muted);margin-top:3px}
+.bm-opportunity-header{background:#F5F7FB;font-weight:600;color:var(--muted);font-size:11px}
+:is(.st-key-overview_product_opportunities,.st-key-products_product_opportunities) > [data-testid="stElementContainer"]:first-child{position:sticky;top:0;z-index:3;background:#F5F7FB;min-width:520px}
+:is([class*="st-key-overview_opportunity_row_"],[class*="st-key-products_opportunity_row_"]){position:relative;min-width:520px;gap:0!important;border-top:1px solid var(--line)}
+:is([class*="st-key-overview_opportunity_row_"],[class*="st-key-products_opportunity_row_"]) > [data-testid="stElementContainer"]:has(> [data-testid="stButton"]){position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:2}
+:is([class*="st-key-overview_opportunity_row_"],[class*="st-key-products_opportunity_row_"]) [data-testid="stButton"]{height:100%}
+:is([class*="st-key-overview_opportunity_row_"],[class*="st-key-products_opportunity_row_"]) button{height:100%;width:100%;min-height:100%!important;padding:0!important;background:transparent!important;border:0!important;border-radius:0;color:transparent!important}
+:is([class*="st-key-overview_opportunity_row_"],[class*="st-key-products_opportunity_row_"]) button p{opacity:0}
+:is([class*="st-key-overview_opportunity_row_"],[class*="st-key-products_opportunity_row_"]) button:hover{background:#1D5BFF0A!important}
+:is([class*="st-key-overview_opportunity_row_"],[class*="st-key-products_opportunity_row_"]) button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.bm-opportunity-badge{display:inline-block;border-radius:6px;padding:3px 6px;font-size:10px;font-weight:600;background:#EEF1F5;color:#52607A;white-space:normal}
+.bm-opportunity-badge.red{background:#FFF0EE;color:#B84242}.bm-opportunity-badge.amber{background:#FFF3DF;color:#9A630C}.bm-opportunity-badge.blue{background:#EAF1FF;color:#0B3FCC}.bm-opportunity-badge.green{background:#E8F5EE;color:#237A56}

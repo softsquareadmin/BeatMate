@@ -103,79 +103,82 @@ def plot(fig, key, **kwargs):
     )
 
 
-def product_matrix(rows):
-    from frontend.components.products import matrix_label_positions
+def product_opportunity_rows(products, settings=None):
+    settings = settings or policy()
+    frequency_threshold = settings.get("frequency_threshold", settings.get("product_matrix_frequency_percent", 50))
+    acceptance_threshold = settings.get("acceptance_threshold", settings.get("product_high_performing_percent", 80))
+    minimum = settings["minimum_sample"]
+    labels = {
+        "Improve conversion": (0, "red", "Frequently discussed; low acceptance"),
+        "Needs attention": (1, "amber", "Low reach and acceptance"),
+        "Expand reach": (2, "blue", "Accepted often; rarely discussed"),
+        "Strong performer": (3, "green", "High reach and acceptance"),
+        "Limited data": (4, "neutral", "More evidence needed"),
+    }
+    result = []
+    for product in products:
+        frequency, acceptance = product["frequency"], product["acceptance"]
+        if (frequency is None or acceptance is None or not product["sufficient"]
+                or product["discussed"] - product["unknown"] < minimum):
+            opportunity = "Limited data"
+        elif frequency >= frequency_threshold:
+            opportunity = "Strong performer" if acceptance >= acceptance_threshold else "Improve conversion"
+        else:
+            opportunity = "Expand reach" if acceptance >= acceptance_threshold else "Needs attention"
+        priority, tone, explanation = labels[opportunity]
+        result.append({**product, "opportunity": opportunity, "opportunity_priority": priority,
+                       "opportunity_tone": tone, "opportunity_explanation": explanation})
+    return sorted(result, key=lambda row: (
+        row["opportunity_priority"],
+        (row["acceptance"] if row["opportunity_priority"] < 2 else -row["acceptance"])
+        if row["acceptance"] is not None else 101,
+        -(row["frequency"] or 0), row["name"], row["key"],
+    ))
 
-    rows = [r for r in rows if r["frequency"] is not None][:12]
+
+def product_opportunities(rows, *, on_select=None, key_prefix="overview", settings=None):
+    settings = settings or policy()
+    rows = product_opportunity_rows(rows, settings)
     if not rows:
         st.info("No assessable product discussions in this period.")
         return
-    fx, fy = 50, 50
-    fig = go.Figure()
-    for x0, x1, y0, y1, color, text in (
-        (0, fx, fy, 100, "#E4EFFF", "Expand product reach"),
-        (fx, 100, fy, 100, "#E1F3E8", "Strong performers"),
-        (0, fx, 0, fy, "#EDF0F5", "Low traction"),
-        (fx, 100, 0, fy, "#FCE9E6", "Conversion opportunities"),
-    ):
-        fig.add_shape(type="rect", x0=x0, x1=x1, y0=y0, y1=y1, fillcolor=color, line_width=0, layer="below")
-        fig.add_annotation(
-            x=(x0 + x1) / 2, y=93 if y1 == 100 else 9, text=text, showarrow=False, font_size=10
-        )
-    labels = matrix_label_positions(rows)
-    for row in rows:
-        color = (
-            "#98A1B0"
-            if not row["sufficient"]
-            else "#23835B"
-            if row["acceptance"] >= fy and row["frequency"] >= fx
-            else "#2876DC"
-            if row["acceptance"] >= fy
-            else "#C75B5B"
-        )
-        fig.add_trace(
-            go.Scatter(
-                x=[row["frequency"]],
-                y=[row["acceptance"]],
-                mode="markers",
-                name=row["name"],
-                marker=dict(
-                    size=min(24, 10 + row["conversations"] ** 0.5),
-                    color=color,
-                    line=dict(color="white", width=2),
-                ),
-                customdata=[[row["key"]]],
-                hovertemplate=f"{escape(row['name'])}<br>Discussion frequency: %{{x:.1f}}%<br>Acceptance: %{{y:.1f}}%<br>{row['conversations']} conversations / {row['sample']} assessable<br>{'Sufficient sample' if row['sufficient'] else 'Insufficient sample for classification'}<extra></extra>",
-            )
-        )
-        if row["key"] in labels:
-            label = labels[row["key"]]
-            fig.add_annotation(
-                x=label["x"], y=label["y"], text=escape(label["text"]),
-                showarrow=False, xanchor="left", yanchor="bottom", font_size=10,
-            )
-    fig.update_xaxes(
-        range=[-3, 103],
-        tickvals=[0, 25, 50, 75, 100],
-        ticksuffix="%",
-        title="Discussion frequency",
-        gridcolor="white",
-    )
-    fig.update_yaxes(
-        range=[-3, 103],
-        tickvals=[0, 25, 50, 75, 100],
-        ticksuffix="%",
-        title="Acceptance rate",
-        gridcolor="white",
-    )
 
-    def selected():
-        points = st.session_state["overview_product_plot"]["selection"]["points"]
-        if points:
-            navigate("products", {"product": points[0]["customdata"][0]})
+    def percent(value):
+        return f"{value:.1f}".removesuffix(".0") + "%" if value is not None else "N/A"
 
-    plot(fig, "overview_product_plot", on_select=selected, selection_mode="points")
-    st.caption(f"Grey markers: fewer than {policy()['minimum_sample']} conversations. Reference lines: 50%.")
+    with st.container(key=key_prefix + "_product_opportunities"):
+        st.markdown(
+            '<div class="bm-opportunity-grid bm-opportunity-header" role="row">'
+            '<span role="columnheader">Product</span>'
+            '<span role="columnheader">Discussion<br>frequency</span>'
+            '<span role="columnheader">Acceptance<br>rate</span>'
+            '<span role="columnheader">Opportunity</span></div>', unsafe_allow_html=True,
+        )
+        for row in rows:
+            frequency = percent(row["frequency"])
+            acceptance = percent(row["acceptance"])
+            with st.container(key=key_prefix + "_opportunity_row_" + row["key"]):
+                st.markdown(
+                    '<div class="bm-opportunity-grid" role="row">'
+                    f'<span role="cell"><strong>{escape(row["name"])}</strong></span>'
+                    f'<span role="cell"><b>{frequency}</b><small>{row["conversations"]}/{row["sample"]} conversations</small></span>'
+                    f'<span role="cell"><b>{acceptance}</b><small>{row["accepted"]}/{row["discussed"]} discussions</small></span>'
+                    f'<span role="cell"><span class="bm-opportunity-badge {row["opportunity_tone"]}">{escape(row["opportunity"])}</span>'
+                    f'<small>{escape(row["opportunity_explanation"])}</small></span></div>',
+                    unsafe_allow_html=True,
+                )
+                st.button(
+                    "View product: " + row["name"], key=key_prefix + "_opportunity:" + row["key"],
+                    on_click=on_select or navigate,
+                    args=(row["key"],) if on_select else ("products", {"product": row["key"]}),
+                    width="stretch",
+                )
+    st.caption(
+        f"{len(rows)} products. Click a row to open product intelligence. "
+        f"High frequency: {settings.get('frequency_threshold', settings.get('product_matrix_frequency_percent', 50)):g}% or more; "
+        f"high acceptance: {settings.get('acceptance_threshold', settings.get('product_high_performing_percent', 80)):g}% or more. "
+        f"Action labels need {settings['minimum_sample']} conversations and known outcomes."
+    )
 
 
 def product_outcome_heatmap(rows, outcome):
@@ -366,9 +369,9 @@ def render(data, params=None):
                     continue
                 elif kind == "product":
                     heading(
-                        "Product Opportunity Matrix", "Discussion frequency vs. purchase acceptance", "box"
+                        "Product Opportunities", "Where to focus next, with products needing action first", "box"
                     )
-                    product_matrix(d["product_matrix"])
+                    product_opportunities(d.get("product_matrix", d.get("product_opportunities", [])))
                     target = "products"
                 elif kind == "retailer":
                     heading(

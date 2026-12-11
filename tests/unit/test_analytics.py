@@ -514,3 +514,108 @@ def test_product_heatmaps_distinguish_absent_discussions_from_zero_outcomes():
     assert by_territory["South"]["discussed"] == 1
     assert by_territory["East"]["rate"] is None
     assert by_territory["East"]["discussed"] == 0
+
+
+def test_product_opportunity_rows_prioritize_actions_and_gate_small_samples(monkeypatch):
+    from frontend.components import overview
+
+    monkeypatch.setattr(overview, "policy", lambda: {
+        "minimum_sample": 5, "product_matrix_frequency_percent": 50, "product_high_performing_percent": 80,
+    })
+
+    def product(key, frequency, acceptance, **updates):
+        return {"key": key, "name": key, "frequency": frequency, "acceptance": acceptance,
+                "sufficient": True, "conversations": 6, "sample": 10, "discussed": 10,
+                "unknown": 0, "accepted": round(acceptance / 10), **updates}
+
+    rows = overview.product_opportunity_rows([
+        product("strong", 50, 80), product("expand", 49, 80),
+        product("needs", 49, 79), product("improve", 50, 79),
+        product("unknown", 90, 10, unknown=6), product("small", 30, 90, sufficient=False),
+        product("missing", None, 60),
+    ])
+    assert [row["opportunity"] for row in rows[:4]] == [
+        "Improve conversion", "Needs attention", "Expand reach", "Strong performer",
+    ]
+    assert all(row["opportunity"] == "Limited data" for row in rows[4:])
+    assert all(row["opportunity_tone"] == "neutral" for row in rows[4:])
+    assert overview.product_opportunity_rows([]) == []
+
+
+def test_product_opportunities_show_full_names_and_open_the_selected_product(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    from frontend.components import overview
+
+    selected = []
+    monkeypatch.setattr(overview, "navigate", lambda section, filters: selected.append((section, filters)))
+    rows = [{"key": "example", "name": "Example Brand Long Product Name 500g", "frequency": 60,
+             "acceptance": 40, "conversations": 6, "sample": 10, "accepted": 4, "discussed": 10,
+             "sufficient": True, "unknown": 0, "opportunity": "Improve conversion", "opportunity_tone": "red",
+             "opportunity_explanation": "Frequently discussed; low acceptance"}]
+    app = AppTest.from_string(
+        "from frontend.components.overview import product_opportunities\nproduct_opportunities(" + repr(rows) + ")"
+    ).run()
+    assert not app.exception
+    markup = " ".join(item.value for item in app.markdown)
+    assert rows[0]["name"] in markup
+    assert "60%" in markup and "40%" in markup
+    assert "6/10 conversations" in markup and "4/10 discussions" in markup
+    assert not app.get("plotly_chart")
+    app.button(key="overview_opportunity:example").click().run()
+    assert not app.exception
+    assert selected[-1] == ("products", {"product": "example"})
+
+
+def test_overview_opportunities_render_existing_dataset_without_new_response_fields():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_string(
+        "from backend.app.services.demo_analytics import request\n"
+        "from frontend.components.overview import render\n"
+        "data = request('/analytics/overview', {'start':'2026-11-11','end':'2026-12-10'})\n"
+        "data['datasets'].pop('product_opportunities', None)\n"
+        "render(data)\n", default_timeout=30,
+    ).run()
+    assert not app.exception
+    assert not any(item.value == "No assessable product discussions in this period." for item in app.info)
+    assert len([button for button in app.button if button.key.startswith("overview_opportunity:")]) > 0
+    assert any("Naga Maida 500g" in item.value for item in app.markdown)
+
+
+def test_opportunity_table_still_shows_empty_state_when_source_really_has_no_products():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_string(
+        "from frontend.components.overview import product_opportunities\nproduct_opportunities([])"
+    ).run()
+    assert not app.exception
+    assert any(item.value == "No assessable product discussions in this period." for item in app.info)
+    assert not app.button
+
+
+def test_products_tab_uses_the_shared_table_and_rows_open_product_details():
+    from streamlit.testing.v1 import AppTest
+
+    from frontend.components.analytics import cached
+
+    cached.clear()
+    app = AppTest.from_string(
+        "from backend.app.services.demo_analytics import request\n"
+        "from frontend.components.products import render\n"
+        "params = {'start':'2026-11-11','end':'2026-12-10'}\n"
+        "revision = request('/analytics/version')['version']\n"
+        "render(request('/analytics/products', params), params, revision)\n", default_timeout=30,
+    ).run()
+    assert not app.exception
+    headings = " ".join(item.value for item in app.markdown)
+    assert "Product Opportunities" in headings
+    assert "Product Opportunity Matrix" not in headings
+    buttons = [button for button in app.button if button.key.startswith("products_opportunity:")]
+    assert buttons
+    product_name = buttons[0].label.removeprefix("View product: ")
+    app.button(key=buttons[0].key).click().run()
+    assert not app.exception
+    assert len(app.get("dialog")) == 1
+    assert any(item.value == product_name for item in app.subheader)
+    cached.clear()
