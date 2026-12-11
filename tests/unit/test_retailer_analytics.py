@@ -104,6 +104,8 @@ def test_retailer_main_summary_and_individual_profile(business_analysis, monkeyp
     calls = []
 
     def get(path, params=None, **kwargs):
+        if path == "/platform/settings":
+            return {"demo_mode": False, "analytics_data_source": "Live data"}
         calls.append((path, params))
         if path == "/analytics/version":
             return {"version": "TEST MODE RETAILERS"}

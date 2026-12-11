@@ -84,7 +84,10 @@ class PlatformRow(Base):
 
 class Conversation(Identity, Base):
     __tablename__ = "sessions"
-    __table_args__ = (UniqueConstraint("organization_id", "idempotency_key"),)
+    __table_args__ = (
+        UniqueConstraint("organization_id", "idempotency_key"),
+        Index("ix_sessions_demo_scope", "organization_id", "is_demo", "created_at"),
+    )
     organization_id: Mapped[UUID] = mapped_column(ForeignKey("organizations.id"), index=True)
     idempotency_key: Mapped[str] = mapped_column(String(128))
     request_fingerprint: Mapped[str] = mapped_column(String(64))
@@ -98,6 +101,7 @@ class Conversation(Identity, Base):
     recording_date: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     consent: Mapped[bool] = mapped_column(Boolean)
     is_test: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     status: Mapped[str] = mapped_column(String(40), default="uploading", index=True)
     consent_recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
@@ -106,6 +110,7 @@ class Conversation(Identity, Base):
 class ScheduledVisit(Identity, Base):
     __tablename__ = "scheduled_visits"
     __table_args__ = (
+        Index("ix_scheduled_visits_demo_scope", "organization_id", "is_demo", "visit_date"),
         CheckConstraint("status IN ('pending', 'completed')", name="scheduled_visits_status_valid"),
         CheckConstraint("session_mode IN ('live', 'recording')", name="scheduled_visits_mode_valid"),
         CheckConstraint("status <> 'completed' OR session_mode IS NOT NULL",
@@ -120,6 +125,7 @@ class ScheduledVisit(Identity, Base):
     visit_time: Mapped[time | None] = mapped_column(Time)
     status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
     session_mode: Mapped[str | None] = mapped_column(String(20))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=text("now()"))
 
 

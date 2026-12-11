@@ -196,6 +196,8 @@ def test_territory_main_and_all_profile_views(business_analysis, monkeypatch):
     calls = []
 
     def get(path, params=None, **kwargs):
+        if path == "/platform/settings":
+            return {"demo_mode": False, "analytics_data_source": "Live data"}
         calls.append((path, params))
         if path.endswith("/version"):
             return {"version": "TEST MODE TERRITORIES"}

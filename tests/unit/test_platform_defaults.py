@@ -26,6 +26,8 @@ def test_saved_defaults_are_used_by_subsequent_runs_and_old_runs_keep_their_snap
                 row.id = uuid4()
 
         def scalar(self, statement):
+            if statement.column_descriptions[0]["entity"] == PlatformRow:
+                return self.row
             return ConfigVersion(version=1, definition=config.model_dump(mode="json"))
 
         def flush(self):
@@ -60,6 +62,8 @@ def test_saved_defaults_are_used_by_subsequent_runs_and_old_runs_keep_their_snap
         "reasoning_effort": "high",
         "max_retries": 3,
         "retention_days": 120,
+        "demo_mode": True,
+        "analytics_data_source": "Demo data",
     }
     assert api.put("/platform/settings", json=defaults) == defaults
     assert api.get("/platform/settings") == defaults

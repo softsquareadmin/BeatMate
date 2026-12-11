@@ -28,6 +28,16 @@ def usage_dialog(session):
         st.rerun()
 
 
+def select_session(session_id):
+    st.session_state.selected_session = session_id
+
+
+def refresh_sessions():
+    for key in list(st.session_state):
+        if key.startswith(("report_payload:", "conversation_payload:")) or key.endswith(":pdf_bytes"):
+            del st.session_state[key]
+
+
 def session_table(rows):
     selected = None
     widths = [1, 1, 1.7, 1, 0.7, 0.9, 0.65, 0.85]
@@ -37,7 +47,8 @@ def session_table(rows):
                                           "Duration (s)", "Status", "Score (%)", "AI usage"], strict=True):
             column.markdown(f'<div class="bm-session-header">{text(label)}</div>', unsafe_allow_html=True)
         for row in rows:
-            with st.container(key="recent_session_row_" + row["id"]):
+            selected_style = "selected_" if row["id"] == st.session_state.get("selected_session") else ""
+            with st.container(key="recent_session_row_" + selected_style + row["id"]):
                 columns = st.columns(widths, vertical_alignment="center")
                 score = (row.get("latest_successful_run") or row.get("latest_run") or {}).get("overall_score")
                 cells = [row["salesperson"], row["store"], row["configuration_name"], row["recording_date"][:10],
@@ -45,8 +56,13 @@ def session_table(rows):
                          STAGES.get(row["status"], row["status"]), f"{score:g}" if score is not None else None]
                 for column, value in zip(columns[:-1], cells, strict=True):
                     column.markdown(f'<div class="bm-session-cell">{text(value)}</div>', unsafe_allow_html=True)
-                if columns[-1].button("AI usage", key="recent_usage:" + row["id"], use_container_width=True):
-                    selected = row
+                with columns[-1], st.container(key="recent_session_usage_" + row["id"]):
+                    if st.button("AI usage", key="recent_usage:" + row["id"], use_container_width=True):
+                        selected = row
+                st.button(
+                    "Open session: " + row["name"], key="recent_open:" + row["id"],
+                    on_click=select_session, args=(row["id"],), use_container_width=True,
+                )
     return selected
 
 
@@ -67,10 +83,12 @@ def render():
     title("Recent sessions", "Review recordings and historical analysis runs.")
     usage_session = None
     with st.container(border=True, key="card_session_search"):
-        c1, c2, c3 = st.columns([2, 1, 1])
-        query = c1.text_input("Search sessions", placeholder="Session, salesperson or store")
-        status = c2.selectbox("Processing status", ["All"] + list(STAGES))
-        tests = c3.checkbox("Include test sessions")
+        with st.container(key="recent_session_filters"):
+            c1, c2, c3, c4 = st.columns([2.5, 1.2, 1, 0.85], vertical_alignment="bottom")
+            query = c1.text_input("Search sessions", placeholder="Session, salesperson or store")
+            status = c2.selectbox("Processing status", ["All"] + list(STAGES))
+            tests = c3.checkbox("Include test sessions")
+            c4.button("Refresh sessions", on_click=refresh_sessions, use_container_width=True)
         page = st.number_input("Page", min_value=1, value=1, step=1)
         rows = api.get(
             "/sessions",
@@ -82,28 +100,14 @@ def render():
                 **({"status": status} if status != "All" else {}),
             },
         )
-        if st.button("Refresh sessions"):
-            for key in list(st.session_state):
-                if key.startswith(("report_payload:", "conversation_payload:")) or key.endswith(":pdf_bytes"):
-                    del st.session_state[key]
-            st.rerun()
         if rows:
+            ids = [row["id"] for row in rows]
+            if st.session_state.get("selected_session") not in ids:
+                st.session_state.selected_session = ids[0]
             usage_session = session_table(rows)
-            ids = [r["id"] for r in rows]
-            index = (
-                ids.index(st.session_state.selected_session)
-                if st.session_state.get("selected_session") in ids
-                else 0
-            )
-            selected_id = st.selectbox(
-                "Open session",
-                ids,
-                index=index,
-                format_func=lambda sid: next(r["name"] for r in rows if r["id"] == sid),
-                key="recent_session_picker",
-            )
-            st.session_state.selected_session = selected_id
+            selected_id = st.session_state.selected_session
         else:
+            st.session_state.pop("selected_session", None)
             hint("No recordings match these filters.")
             return
     session = api.get(f"/sessions/{selected_id}")

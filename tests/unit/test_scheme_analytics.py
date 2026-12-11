@@ -113,6 +113,8 @@ def test_scheme_ui_summary_and_gap_drilldown(business_analysis, monkeypatch):
     calls = []
 
     def get(path, params=None, **kwargs):
+        if path == "/platform/settings":
+            return {"demo_mode": False, "analytics_data_source": "Live data"}
         calls.append((path, params))
         if path == "/analytics/version":
             return {"version": "TEST MODE SCHEMES"}

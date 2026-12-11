@@ -14,6 +14,7 @@ from backend.app.core.database import get_db
 from backend.app.core.errors import AppError
 from backend.app.repositories import analytics as repo
 from backend.app.schemas.analytics import AnalyticsFilters, AnalyticsResponse, Section, SessionPage
+from backend.app.schemas.configuration import PlatformDataSettings
 from backend.app.services.analytics import report
 from backend.app.services.analytics_operations import operations
 
@@ -88,19 +89,36 @@ def analytics_section(section: Section, db: DB, query: Filters):
 
 # Preserve the existing service contracts for HTTP clients without a second
 # implementation of recording analysis or report generation.
+@app.get("/api/platform/settings")
+def platform_settings(db: DB):
+    from backend.app.services.sessions import platform_settings
+
+    return platform_settings(db).model_dump(exclude_none=True)
+
+
+@app.put("/api/platform/data-settings")
+def platform_data_settings(payload: PlatformDataSettings, db: DB):
+    from backend.app.services.sessions import save_data_settings
+
+    return save_data_settings(db, payload.model_dump())
+
+
 @app.get("/api/sessions")
 def list_sessions(db: DB):
     from sqlalchemy import select
 
     from backend.app.models.entities import Conversation
-    from backend.app.repositories.common import organization_id
+    from backend.app.repositories.common import demo_scope, organization_id
     from backend.app.services.sessions import session_payload
 
     return [
         session_payload(db, s)
         for s in db.scalars(
             select(Conversation)
-            .where(Conversation.organization_id == organization_id(), Conversation.is_test.is_(False))
+            .where(
+                Conversation.organization_id == organization_id(),
+                Conversation.is_test.is_(False), demo_scope(Conversation),
+            )
             .limit(100)
         )
     ]

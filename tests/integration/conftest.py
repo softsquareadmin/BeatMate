@@ -5,7 +5,8 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from backend.app.models.entities import Base, Organization
+from backend.app.core.settings import get_settings
+from backend.app.models.entities import Base, Organization, PlatformRow
 from backend.app.repositories.common import organization_id
 
 
@@ -52,6 +53,13 @@ def db(pg_engine):
                 )
             )
             session.commit()
+        defaults = get_settings()
+        session.add(PlatformRow(organization_id=organization_id(), settings={
+            "audio_model": defaults.default_audio_model_alias,
+            "reasoning_model": defaults.default_reasoning_model_alias,
+            "demo_mode": False, "analytics_data_source": "Live data",
+        }))
+        session.commit()
         yield session
         session.rollback()
         # Test data only, in the isolated schema.

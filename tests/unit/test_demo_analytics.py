@@ -107,14 +107,15 @@ def test_demo_ui_never_opens_live_database_or_inference(monkeypatch):
     def forbidden(*args, **kwargs):
         pytest.fail("Demo mode must not fetch live data")
 
-    monkeypatch.setattr(api, "get", forbidden)
+    monkeypatch.setattr(api, "get", lambda path, **kwargs: {} if path == "/platform/settings" else forbidden())
     cached.clear()
     app = AppTest.from_string(
         "import streamlit as st\nst.session_state.setdefault('analytics:data_source','Demo data')\n"
         "from frontend.views.analytics_dashboard import render\nrender()", default_timeout=30,
     ).run()
     assert not app.exception
-    assert app.radio(key="analytics:data_source").value == "Demo data"
+    assert app.session_state["analytics:data_source"] == "Demo data"
+    assert not any(r.label == "Data source" for r in app.radio)
     assert not any("scripted visits" in i.value for i in app.info)
     assert not any(e.label == "About this demo" for e in app.expander)
     assert len(app.tabs) == 7
@@ -131,8 +132,11 @@ def test_demo_ui_never_opens_live_database_or_inference(monkeypatch):
 
 def test_switching_data_source_keeps_demo_and_live_filters_separate(monkeypatch):
     calls = []
+    settings = {"demo_mode": True, "analytics_data_source": "Demo data"}
 
     def live(path, params=None):
+        if path == "/platform/settings":
+            return dict(settings)
         calls.append(path)
         if path.endswith("/version"):
             return {"version": "TEST LIVE EMPTY"}
@@ -150,14 +154,17 @@ def test_switching_data_source_keeps_demo_and_live_filters_separate(monkeypatch)
     ).run()
     assert not app.exception and not calls
     app.selectbox(key="analytics:territory").set_value("Salem").run()
-    app.radio(key="analytics:data_source").set_value("Live data").run()
+    settings["analytics_data_source"] = "Live data"
+    app.run()
     assert not app.exception
     assert app.selectbox(key="analytics:territory").value == ""
     assert "/analytics/version" in calls
     count = len(calls)
-    app.radio(key="analytics:data_source").set_value("Demo data").run()
+    settings["analytics_data_source"] = "Demo data"
+    app.run()
     assert not app.exception and len(calls) == count
-    assert app.radio(key="analytics:data_source").value == "Demo data"
+    assert app.session_state["analytics:data_source"] == "Demo data"
+    assert not any(r.label == "Data source" for r in app.radio)
     assert not any("scripted visits" in i.value for i in app.info)
     assert not any(e.label == "About this demo" for e in app.expander)
     assert len(app.tabs) == 7

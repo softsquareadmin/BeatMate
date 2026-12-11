@@ -156,7 +156,12 @@ class ConfigWrite(StrictModel):
 ReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
 
-class PlatformSettings(StrictModel):
+class PlatformDataSettings(StrictModel):
+    demo_mode: bool = True
+    analytics_data_source: Literal["Demo data", "Live data"] = "Demo data"
+
+
+class PlatformSettings(PlatformDataSettings):
     audio_model: str = Field(min_length=1, max_length=200)
     reasoning_model: str = Field(min_length=1, max_length=200)
     audio_reasoning_effort: ReasoningEffort | None = None

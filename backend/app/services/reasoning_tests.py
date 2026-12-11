@@ -190,6 +190,8 @@ def save_result(db, result, storage_factory=Storage):
         Conversation.organization_id == organization_id(), Conversation.idempotency_key == f"model-test:{test_id}"
     ))
     if existing:
+        if existing.is_demo != source.is_demo:
+            raise AppError("This test was already saved in another data mode.", 409)
         run_id = db.scalar(select(AnalysisRun.id).where(AnalysisRun.session_id == existing.id))
         return {"session_id": str(existing.id), "run_id": str(run_id)}
     config = Configuration.model_validate(context["config"], context={"backend_policy": context["policy"]})
@@ -214,7 +216,7 @@ def save_result(db, result, storage_factory=Storage):
         id=new_id, organization_id=source.organization_id, idempotency_key=f"model-test:{test_id}",
         request_fingerprint=test_id.hex.ljust(64, "0"),
         name=f"{context['session_name'][:200]} · Model test · {result['model_alias']}"[:300],
-        status="completed", is_test=False, **session_fields,
+        status="completed", is_test=False, is_demo=source.is_demo, **session_fields,
     ))
     db.flush()
     db.add(EvidenceRow(

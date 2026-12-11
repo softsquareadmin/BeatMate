@@ -229,7 +229,8 @@ def _render_schedule():
                     status.markdown(_visit_status(visit), unsafe_allow_html=True)
                     live.button("Start Live Session", icon=":material/mic:", type="primary",
                                 key="home_live:" + visit["id"], on_click=open_visit,
-                                args=(visit, "Live Session"), use_container_width=True)
+                                args=(visit, "Live Session"), use_container_width=True,
+                                disabled=st.session_state.get("role") == "sales")
                     upload.button("Upload Recording", icon=":material/upload:",
                                   key="home_upload:" + visit["id"], on_click=open_visit,
                                   args=(visit, "Upload Recording"), use_container_width=True)

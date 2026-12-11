@@ -148,6 +148,8 @@ def test_lazy_ui_sections_filters_and_cache(business_analysis, monkeypatch):
     calls = []
 
     def get(path, params=None, **kwargs):
+        if path == "/platform/settings":
+            return {"demo_mode": False, "analytics_data_source": "Live data"}
         calls.append((path, params))
         if path.endswith("/version"):
             return {"version": "TEST MODE"}
@@ -312,6 +314,8 @@ def test_salesperson_ui_summary_and_drilldown(business_analysis, monkeypatch):
     calls = []
 
     def get(path, params=None, **kwargs):
+        if path == "/platform/settings":
+            return {"demo_mode": False, "analytics_data_source": "Live data"}
         calls.append(path)
         if path == "/analytics/version":
             return {"version": "TEST MODE SALESPERSON"}
@@ -410,6 +414,8 @@ def test_products_ui_summary_filter_and_drilldown(business_analysis, monkeypatch
     calls = []
 
     def get(path, params=None, **kwargs):
+        if path == "/platform/settings":
+            return {"demo_mode": False, "analytics_data_source": "Live data"}
         calls.append((path, params))
         if path == "/analytics/version":
             return {"version": "TEST MODE PRODUCTS"}

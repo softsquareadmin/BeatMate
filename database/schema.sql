@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 	recording_date TIMESTAMP WITH TIME ZONE NOT NULL, 
 	consent BOOLEAN NOT NULL, 
 	is_test BOOLEAN NOT NULL, 
+	is_demo BOOLEAN DEFAULT false NOT NULL,
 	status VARCHAR(40) NOT NULL, 
 	consent_recorded_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
@@ -118,6 +119,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 ;
 
 CREATE INDEX IF NOT EXISTS ix_sessions_created_at ON sessions (created_at);
+
+CREATE INDEX IF NOT EXISTS ix_sessions_demo_scope ON sessions (organization_id, is_demo, created_at);
 
 CREATE INDEX IF NOT EXISTS ix_sessions_organization_id ON sessions (organization_id);
 
@@ -467,6 +470,7 @@ CREATE TABLE IF NOT EXISTS scheduled_visits (
 	visit_time TIME WITHOUT TIME ZONE,
 	status VARCHAR(20) DEFAULT 'pending' NOT NULL,
 	session_mode VARCHAR(20),
+	is_demo BOOLEAN DEFAULT false NOT NULL,
 	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
 	id UUID DEFAULT gen_random_uuid() NOT NULL,
 	PRIMARY KEY (id),
@@ -479,6 +483,7 @@ CREATE TABLE IF NOT EXISTS scheduled_visits (
 
 ;
 CREATE INDEX IF NOT EXISTS ix_scheduled_visits_organization_id ON scheduled_visits (organization_id);
+CREATE INDEX IF NOT EXISTS ix_scheduled_visits_demo_scope ON scheduled_visits (organization_id, is_demo, visit_date);
 CREATE INDEX IF NOT EXISTS ix_scheduled_visits_visit_date ON scheduled_visits (visit_date);
 ALTER TABLE scheduled_visits ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE scheduled_visits FROM anon, authenticated;

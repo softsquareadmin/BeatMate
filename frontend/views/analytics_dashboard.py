@@ -40,7 +40,7 @@ def period(name, today):
 
 
 def reset():
-    source = st.session_state.get("analytics:data_source", "Live data")
+    source = st.session_state.get("analytics:data_source", "Demo data")
     for key in list(st.session_state):
         if key.startswith("analytics:"):
             del st.session_state[key]
@@ -261,8 +261,14 @@ def render():
 
     title("Analytics", "")
     with st.container(key="analytics_page"):
-        source = st.radio("Data source", ["Live data", "Demo data"], key="analytics:data_source",
-                          horizontal=True, on_change=change_source)
+        settings = api.get("/platform/settings")
+        source = settings.get("analytics_data_source", "Demo data")
+        scope = (settings.get("demo_mode", True), source)
+        previous_scope = st.session_state.get("analytics:platform_scope")
+        if previous_scope is not None and previous_scope != scope:
+            change_source()
+        st.session_state["analytics:platform_scope"] = scope
+        st.session_state["analytics:data_source"] = source
         if source == "Demo data":
             from backend.app.services.demo_analytics import request
 

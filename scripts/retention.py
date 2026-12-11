@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.database import engine
 from backend.app.models.entities import Conversation, utcnow
-from backend.app.repositories.common import organization_id
+from backend.app.repositories.common import demo_scope, organization_id
 from backend.app.services.sessions import delete_session, platform_settings
 
 
@@ -23,7 +23,8 @@ def main():
         cutoff = utcnow() - timedelta(days=platform_settings(db).retention_days)
         ids = db.scalars(
             select(Conversation.id).where(
-                Conversation.organization_id == organization_id(), Conversation.created_at < cutoff
+                Conversation.organization_id == organization_id(), demo_scope(Conversation),
+                Conversation.created_at < cutoff,
             )
         ).all()
         print(

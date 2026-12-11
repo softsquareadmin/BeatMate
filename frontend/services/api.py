@@ -27,7 +27,7 @@ from backend.app.models.entities import (
     ScheduledVisit,
     utcnow,
 )
-from backend.app.repositories.common import organization_id, owned, row_dict
+from backend.app.repositories.common import demo_scope, organization_id, owned, row_dict
 from backend.app.schemas.configuration import Configuration, ConfigWrite, PlatformSettings
 from backend.app.schemas.knowledge import Company, Product, Scheme
 from backend.app.services import configurations as config_service
@@ -235,6 +235,9 @@ def _route_put(path, json):
     if m := re.fullmatch(r"/configurations/([^/]+)", path):
         with _db() as db:
             return config_service.update(db, UUID(m[1]), ConfigWrite.model_validate(json))
+    if path == "/platform/data-settings":
+        with _db() as db:
+            return session_service.save_data_settings(db, json)
     if path == "/platform/settings":
         return _save_platform_settings(json)
     raise AppError(f"Unknown route: PUT {path}", 404)
@@ -278,7 +281,10 @@ def _list_visits(params):
     with _db() as db:
         rows = db.scalars(
             select(ScheduledVisit)
-            .where(ScheduledVisit.organization_id == organization_id(), ScheduledVisit.visit_date == visit_date)
+            .where(
+                ScheduledVisit.organization_id == organization_id(), ScheduledVisit.visit_date == visit_date,
+                demo_scope(ScheduledVisit),
+            )
             .order_by(ScheduledVisit.visit_time.asc().nulls_last(), ScheduledVisit.created_at, ScheduledVisit.id)
         )
         return [row_dict(row) for row in rows]
@@ -291,7 +297,9 @@ def _list_sessions(params):
     limit = int(params.get("limit", 50))
     offset = int(params.get("offset", 0))
     with _db() as db:
-        query = select(Conversation).where(Conversation.organization_id == organization_id())
+        query = select(Conversation).where(
+            Conversation.organization_id == organization_id(), demo_scope(Conversation),
+        )
         if not include_tests:
             query = query.where(Conversation.is_test.is_(False))
         if q:
@@ -547,9 +555,9 @@ def _import_csv(kind, files):
 # ── Platform-wide usage ───────────────────────────────────────────────────────
 
 def _get_usage_summary(params):
-    from backend.app.core.settings import get_settings
-    get_settings.cache_clear()
-    quota_minutes = get_settings().minutes_quota
+    from backend.app.core.settings import Settings
+
+    quota_minutes = Settings().minutes_quota
 
     with _db() as db:
         org = organization_id()
@@ -571,7 +579,7 @@ def _get_usage_summary(params):
             )
             .join(AudioFile, AudioFile.session_id == Conversation.id)
             .outerjoin(AIUsage, AIUsage.session_id == Conversation.id)
-            .where(Conversation.organization_id == org)
+            .where(Conversation.organization_id == org, demo_scope(Conversation))
             .group_by(
                 Conversation.id, Conversation.name, Conversation.salesperson,
                 Conversation.store, Conversation.created_at, Conversation.status,
@@ -592,6 +600,7 @@ def _get_usage_summary(params):
             .outerjoin(AIUsage, AIUsage.session_id == Conversation.id)
             .where(
                 Conversation.organization_id == org,
+                demo_scope(Conversation),
                 Conversation.status == "completed",
             )
             .group_by(cast(Conversation.created_at, Date))
@@ -649,7 +658,14 @@ def _save_platform_settings(payload):
         if effort is not None:
             llm.validate_reasoning_effort(getattr(settings, f"{stage}_model"), effort)
     with _db() as db:
-        row = db.get(PlatformRow, organization_id())
+        row = db.scalar(select(PlatformRow).where(
+            PlatformRow.organization_id == organization_id(),
+        ).with_for_update().execution_options(populate_existing=True))
+        if row:
+            saved = session_service.platform_settings(db)
+            for name in ("demo_mode", "analytics_data_source"):
+                if name not in payload:
+                    setattr(settings, name, getattr(saved, name))
         if not row:
             row = PlatformRow(organization_id=organization_id(), settings=settings.model_dump(exclude_none=True))
             db.add(row)

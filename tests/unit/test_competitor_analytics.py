@@ -196,6 +196,8 @@ def test_competitor_summary_and_clickable_matrix_profile(business_analysis, monk
     calls = []
 
     def get(path, params=None, **kwargs):
+        if path == "/platform/settings":
+            return {"demo_mode": False, "analytics_data_source": "Live data"}
         calls.append((path, params))
         if path.endswith("/version"):
             return {"version": "TEST MODE COMPETITORS"}

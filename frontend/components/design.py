@@ -14,6 +14,8 @@ SALES_NAV = [
     "Shelf Photo",
 ]
 
+SALES_DISABLED_NAV = {"Live Session", "Shelf Photo"}
+
 ADMIN_NAV = [
     "Configurations",
     "Business Knowledge",
@@ -43,6 +45,10 @@ def _sign_out():
     for key in list(st.session_state.keys()):
         del st.session_state[key]
     st.rerun()
+
+
+def _navigate(page):
+    st.session_state.navigation = page
 
 
 def masthead():
@@ -90,15 +96,29 @@ def masthead():
 
         nav = SALES_NAV if role == "sales" else ADMIN_NAV
         current = st.session_state.get("navigation", nav[0])
-        default_idx = nav.index(current) if current in nav else 0
+        if current not in nav or (role == "sales" and current in SALES_DISABLED_NAV):
+            current = nav[0]
+            st.session_state.navigation = current
+        default_idx = nav.index(current)
 
         nav_col, signout_col = st.columns([20, 2])
         with nav_col:
             with st.container(key="navigation_desktop"):
-                page = st.radio(
-                    "Navigation", nav, index=default_idx, horizontal=True,
-                    label_visibility="collapsed", key="navigation",
-                )
+                if role == "sales":
+                    with st.container(key="sales_navigation", horizontal=True):
+                        for label in nav:
+                            st.button(
+                                label, key="sales_nav:" + label,
+                                disabled=label in SALES_DISABLED_NAV,
+                                type="primary" if label == current else "secondary",
+                                on_click=_navigate, args=(label,),
+                            )
+                    page = current
+                else:
+                    page = st.radio(
+                        "Navigation", nav, index=default_idx, horizontal=True,
+                        label_visibility="collapsed", key="navigation",
+                    )
         with signout_col:
             with st.container(key="masthead_signout"):
                 if st.button("Sign out", key="signout_btn"):

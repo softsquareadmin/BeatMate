@@ -57,7 +57,7 @@ def platform_api(monkeypatch):
         raise AssertionError(path)
 
     def put(path, json):
-        assert path == "/platform/settings"
+        assert path in {"/platform/settings", "/platform/data-settings"}
         saves.append(copy.deepcopy(json))
         settings.update(json)
         return json
@@ -165,3 +165,22 @@ def test_efforts_save_independently_and_reset_for_unsupported_model(platform_api
     next(b for b in reopened.button if b.label == "Save settings").click().run()
     assert not reopened.exception
     assert "reasoning_effort" not in saves[-1]
+
+
+def test_data_preferences_save_immediately_without_valid_models(platform_api):
+    settings, _, _, saves = platform_api
+    app = page()
+    assert app.checkbox(key="platform_demo_mode").value is True
+    assert app.selectbox(key="platform_analytics_data_source").value == "Demo data"
+    app.selectbox(key="platform_audio_provider").set_value("anthropic").run()
+    assert next(b for b in app.button if b.label == "Save settings").disabled
+    app.checkbox(key="platform_demo_mode").uncheck().run()
+    assert not app.exception
+    assert saves[-1] == {"demo_mode": False, "analytics_data_source": "Demo data"}
+    app.selectbox(key="platform_analytics_data_source").set_value("Live data").run()
+    assert not app.exception
+    assert saves[-1] == {"demo_mode": False, "analytics_data_source": "Live data"}
+    assert settings["audio_model"] == "legacy-audio"
+    reopened = page()
+    assert reopened.checkbox(key="platform_demo_mode").value is False
+    assert reopened.selectbox(key="platform_analytics_data_source").value == "Live data"

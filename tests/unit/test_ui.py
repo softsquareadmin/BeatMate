@@ -48,6 +48,68 @@ def test_recent_usage_buttons_open_their_session_without_eager_usage_fetch(monke
     assert paths.count("/sessions/second/usage") == 1
 
 
+def test_recent_rows_open_reports_and_filters_clear_stale_selection(monkeypatch):
+    from frontend.views import recent
+
+    rows = [
+        {"id": sid, "name": "Session " + sid, "salesperson": "Rep", "store": "Store",
+         "configuration_name": "Visit", "recording_date": "2026-12-03T12:00:00+05:30",
+         "duration_seconds": 133, "status": "completed", "latest_successful_run": {"overall_score": 52.5}}
+        for sid in ("first", "second")
+    ]
+    reports = []
+
+    def get(path, **kwargs):
+        if path == "/sessions":
+            query = kwargs["params"]["q"]
+            return [row for row in rows if query.lower() in row["name"].lower()]
+        if path.endswith("/runs"):
+            return [{"id": "run-" + path.split("/")[2], "status": "completed",
+                     "created_at": "2026-12-03T12:00:00", "config_snapshot": {"name": "Visit"}}]
+        return next(row for row in rows if row["id"] == path.split("/")[2])
+
+    monkeypatch.setattr(api, "get", get)
+    monkeypatch.setattr(recent, "render_report", lambda sid, rid: reports.append((sid, rid)))
+    app = AppTest.from_string("from frontend.views.recent import render\nrender()").run()
+    assert not app.exception
+    assert not any(widget.label == "Open session" for widget in app.selectbox)
+    assert reports[-1] == ("first", "run-first")
+    app.button(key="recent_open:second").click().run()
+    assert not app.exception
+    assert app.session_state["selected_session"] == "second"
+    assert reports[-1] == ("second", "run-second")
+    app.text_input[0].set_value("first").run()
+    assert app.session_state["selected_session"] == "first"
+    assert reports[-1] == ("first", "run-first")
+    shown_reports = len(reports)
+    app.text_input[0].set_value("no match").run()
+    assert "selected_session" not in app.session_state
+    assert len(reports) == shown_reports
+    assert not app.exception
+
+
+def test_recent_refresh_clears_report_caches_and_preserves_row_selection(monkeypatch):
+    row = {"id": "first", "name": "Session first", "salesperson": "Rep", "store": "Store",
+           "configuration_name": "Visit", "recording_date": "2026-12-03T12:00:00+05:30",
+           "duration_seconds": 133, "status": "queued"}
+
+    def get(path, **kwargs):
+        if path == "/sessions":
+            return [row]
+        return [] if path.endswith("/runs") else row
+
+    monkeypatch.setattr(api, "get", get)
+    app = AppTest.from_string("from frontend.views.recent import render\nrender()").run()
+    for key in ("report_payload:first", "conversation_payload:first", "first:pdf_bytes"):
+        app.session_state[key] = "cached"
+    next(button for button in app.button if button.label == "Refresh sessions").click().run()
+    assert not app.exception
+    assert app.session_state["selected_session"] == "first"
+    assert "report_payload:first" not in app.session_state
+    assert "conversation_payload:first" not in app.session_state
+    assert "first:pdf_bytes" not in app.session_state
+
+
 @pytest.fixture
 def ui_api(monkeypatch, config):
     """TEST MODE API transport for UI interaction tests; no production fallback."""

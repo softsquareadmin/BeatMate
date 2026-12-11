@@ -137,6 +137,17 @@ python -m streamlit run frontend/app.py --server.address 127.0.0.1
 
 Open http://127.0.0.1:8501. API docs are at http://127.0.0.1:8000/docs. `/health` checks the API process; `/health/ready` checks the database and active organization. Keep these unauthenticated development services on loopback or trusted internal interfaces. The launcher passes provider credentials only to the backend/worker and stops its services on Ctrl+C.
 
+## Demo mode and Analytics source
+
+Use the controls at the top of **Platform Administration ? AI processing settings**. Both preferences save automatically in the existing `platform_settings.settings` JSON, apply immediately across the app, and require no environment changes or restart.
+
+- **Demo mode** is enabled by default. New sessions are tagged `is_demo=true`; Recent Sessions, reports, usage and scheduled visits show only demo activity. Turn it off to see and create normal sessions. Switching never deletes data, and returning to demo mode restores previous demo sessions.
+- **Analytics data source** defaults to **Demo data**, the synthetic demonstration dataset. Choose **Live data** to analyze saved sessions in the active demo/normal mode. The source selector is managed here instead of on the Analytics page.
+
+Company settings, configurations, products and schemes remain shared. `is_test` is independent of `is_demo`, and saved Model Test results inherit their source session's mode. Session audio, reports, exports, retries, reanalysis and deletion are restricted to the active mode. Workers continue processing queued sessions in either mode. Retention operations and `scripts/setup_visits.py --apply` use the saved active mode as well.
+
+Existing installations still need [`database/updates/20261211_demo_mode.sql`](database/updates/20261211_demo_mode.sql) once for the `sessions.is_demo` and `scheduled_visits.is_demo` columns. It preserves existing rows as non-demo; new installations already include these columns. No additional schema migration is required for the Platform Administration controls. The former `DEMO_MODE` environment variable is no longer used.
+
 ## Processing and usage
 
 Admin **Model Test** compares second-pass models using an existing session ID. Click **Load conversation** to read the saved `conversation_evidence.package`, choose a provider and reasoning model, then click **Test**. Each click makes one reasoning request using the saved source run's configuration and knowledge with the current business prompt. Loading, selecting models, and page reruns do not start inference. Sessions without saved evidence are rejected. Testing never downloads audio, runs pass 1, creates processing jobs, changes model defaults, or replaces reports. Valid results appear in the usual formatted report layout; raw JSON, validation errors, token usage, provider cost when available, and elapsed time remain available.

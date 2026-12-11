@@ -4,6 +4,41 @@ from frontend.components.design import hint, section, success, title
 from frontend.services import api
 
 
+def save_data_preferences():
+    try:
+        api.put("/platform/data-settings", json={
+            "demo_mode": st.session_state.platform_demo_mode,
+            "analytics_data_source": st.session_state.platform_analytics_data_source,
+        })
+    except api.APIError as error:
+        current = api.get("/platform/settings")
+        st.session_state.platform_demo_mode = current.get("demo_mode", True)
+        st.session_state.platform_analytics_data_source = current.get("analytics_data_source", "Demo data")
+        st.session_state.platform_data_error = str(error)
+        return
+    for key in list(st.session_state):
+        if key.startswith(("analytics:", "report_payload:", "conversation_payload:")) or key.endswith(":pdf_bytes"):
+            del st.session_state[key]
+    st.session_state.pop("selected_session", None)
+    st.session_state.pop("platform_data_error", None)
+
+
+def data_preferences(current):
+    saved = (current.get("demo_mode", True), current.get("analytics_data_source", "Demo data"))
+    if st.session_state.get("platform_data_saved") != saved:
+        st.session_state.platform_demo_mode, st.session_state.platform_analytics_data_source = saved
+        st.session_state.platform_data_saved = saved
+    st.checkbox(
+        "Demo mode", key="platform_demo_mode", on_change=save_data_preferences,
+        help="Save new sessions as demo and show only demo sessions. Turn off to return to normal sessions.",
+    )
+    st.selectbox(
+        "Analytics data source", ["Demo data", "Live data"],
+        key="platform_analytics_data_source", on_change=save_data_preferences,
+        help="Choose synthetic demo analytics or analytics from saved sessions. Changes save automatically.",
+    )
+
+
 def _saved_provider(model, providers):
     for provider in providers:
         if model.startswith(provider["id"] + "/") or model in provider.get("registered_aliases", []):
@@ -144,8 +179,15 @@ def processing_settings(current, providers):
 def render():
     title("Platform Administration", "Manage technical processing separately from business configuration.")
     with st.container(border=True, key="card_platform"):
-        section("AI processing settings", "Set default providers and models for each analysis step.")
         current = api.get("/platform/settings")
+        with st.container(key="platform_settings_header"):
+            heading, preferences = st.columns([1.5, 1], vertical_alignment="center")
+            with heading:
+                section("AI processing settings", "Set default providers and models for each analysis step.")
+            with preferences, st.container(key="platform_data_preferences", horizontal=True, vertical_alignment="center"):
+                data_preferences(current)
+        if st.session_state.get("platform_data_error"):
+            st.error(st.session_state.platform_data_error)
         providers = api.get("/platform/providers")
         st.caption(
             "Provider API keys are read from the server environment. Model lists are cached for 10 minutes."

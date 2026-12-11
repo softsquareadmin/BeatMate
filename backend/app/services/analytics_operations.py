@@ -6,7 +6,7 @@ from backend.app.repositories.analytics import params
 
 
 def operations(db, filters):
-    values = params(filters)
+    values = params(filters, db)
     costs = [
         dict(r)
         for r in db.execute(
@@ -19,7 +19,7 @@ def operations(db, filters):
       count(*) FILTER(WHERE retry_count>0) AS retried,
       count(*) FILTER(WHERE u.status='failed') AS failed
       FROM ai_usage u JOIN sessions s ON s.id=u.session_id
-      WHERE s.organization_id=:org AND NOT s.is_test
+      WHERE s.organization_id=:org AND s.is_demo=:demo_mode AND NOT s.is_test
       AND (u.created_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN :start AND :end
       GROUP BY u.model_alias,u.stage,currency,cost_type"""),
             values,
@@ -34,7 +34,7 @@ def operations(db, filters):
       percentile_cont(0.5) WITHIN GROUP(ORDER BY extract(epoch FROM completed_at-r.created_at)) AS p50_seconds,
       percentile_cont(0.95) WITHIN GROUP(ORDER BY extract(epoch FROM completed_at-r.created_at)) AS p95_seconds
       FROM analysis_runs r JOIN sessions s ON s.id=r.session_id
-      WHERE s.organization_id=:org AND NOT s.is_test
+      WHERE s.organization_id=:org AND s.is_demo=:demo_mode AND NOT s.is_test
       AND (r.created_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN :start AND :end"""),
             values,
         )
@@ -46,7 +46,7 @@ def operations(db, filters):
         for r in db.execute(
             text("""SELECT j.status,j.stage,count(*) AS count
       FROM processing_jobs j JOIN sessions s ON s.id=j.session_id
-      WHERE s.organization_id=:org AND NOT s.is_test AND j.status NOT IN ('completed','failed')
+      WHERE s.organization_id=:org AND s.is_demo=:demo_mode AND NOT s.is_test AND j.status NOT IN ('completed','failed')
       GROUP BY j.status,j.stage"""),
             values,
         ).mappings()
@@ -56,7 +56,7 @@ def operations(db, filters):
         for r in db.execute(
             text("""SELECT r.id::text AS run_id,s.id::text AS session_id,
       s.name,r.error,r.created_at FROM analysis_runs r JOIN sessions s ON s.id=r.session_id
-      WHERE s.organization_id=:org AND NOT s.is_test AND r.status='failed'
+      WHERE s.organization_id=:org AND s.is_demo=:demo_mode AND NOT s.is_test AND r.status='failed'
       AND (r.created_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN :start AND :end
       ORDER BY r.created_at DESC LIMIT 50"""),
             values,
@@ -66,7 +66,7 @@ def operations(db, filters):
         db.execute(
             text("""SELECT count(*) AS conversations,sum(a.duration_seconds)/60 AS minutes
       FROM sessions s JOIN audio_files a ON a.session_id=s.id
-      WHERE s.organization_id=:org AND NOT s.is_test AND EXISTS(
+      WHERE s.organization_id=:org AND s.is_demo=:demo_mode AND NOT s.is_test AND EXISTS(
       SELECT 1 FROM analysis_runs r WHERE r.session_id=s.id AND r.status='completed'
       AND (r.created_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN :start AND :end)"""),
             values,
@@ -81,7 +81,7 @@ def operations(db, filters):
       u.stage,COALESCE(u.details->>'currency','unspecified') AS currency,
       COALESCE(u.details->>'cost_type','unavailable') AS cost_type,
       sum(cost) AS cost,count(*) AS requests,count(cost) AS priced_requests
-      FROM ai_usage u JOIN sessions s ON s.id=u.session_id WHERE s.organization_id=:org AND NOT s.is_test
+      FROM ai_usage u JOIN sessions s ON s.id=u.session_id WHERE s.organization_id=:org AND s.is_demo=:demo_mode AND NOT s.is_test
       AND (u.created_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN :start AND :end
       GROUP BY date,u.stage,currency,cost_type ORDER BY date"""),
             values,
@@ -93,7 +93,7 @@ def operations(db, filters):
             text("""SELECT COALESCE(u.details->>'currency','unspecified') AS currency,
       COALESCE(u.details->>'cost_type','unavailable') AS cost_type,
       sum(u.cost) AS cost,count(*) AS requests FROM ai_usage u JOIN analysis_runs r ON r.id=u.run_id
-      JOIN sessions s ON s.id=u.session_id WHERE s.organization_id=:org AND NOT s.is_test
+      JOIN sessions s ON s.id=u.session_id WHERE s.organization_id=:org AND s.is_demo=:demo_mode AND NOT s.is_test
       AND (u.created_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN :start AND :end
       AND EXISTS(SELECT 1 FROM analysis_runs old WHERE old.session_id=r.session_id
       AND (old.created_at,old.id)<(r.created_at,r.id)) GROUP BY currency,cost_type"""),

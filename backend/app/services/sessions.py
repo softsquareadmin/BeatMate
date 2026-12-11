@@ -23,8 +23,8 @@ from backend.app.models.entities import (
     ReportExport,
     utcnow,
 )
-from backend.app.repositories.common import organization_id, owned, row_dict
-from backend.app.schemas.configuration import Configuration, PlatformSettings
+from backend.app.repositories.common import get_demo_mode, organization_id, owned, row_dict
+from backend.app.schemas.configuration import Configuration, PlatformDataSettings, PlatformSettings
 from backend.app.services.knowledge import snapshot
 from backend.app.services.media import inspect_audio
 
@@ -40,6 +40,20 @@ def platform_settings(db):
         max_retries=settings.max_retry_attempts,
         retention_days=settings.retention_days,
     )
+
+
+def save_data_settings(db, payload):
+    preferences = PlatformDataSettings.model_validate(payload)
+    row = db.scalar(select(PlatformRow).where(
+        PlatformRow.organization_id == organization_id(),
+    ).with_for_update().execution_options(populate_existing=True))
+    if row:
+        row.settings = {**row.settings, **preferences.model_dump()}
+    else:
+        settings = platform_settings(db).model_dump(exclude_none=True)
+        db.add(PlatformRow(organization_id=organization_id(), settings={**settings, **preferences.model_dump()}))
+    db.commit()
+    return preferences.model_dump()
 
 
 def new_run(db, session, configuration_id, allow_draft=False):
@@ -116,6 +130,7 @@ def session_payload(db, session):
 
 def create_upload(db, file, metadata, key):
     settings = get_settings()
+    active_demo_mode = get_demo_mode(db)
     if not metadata["salesperson"].strip() or not metadata["store"].strip():
         raise AppError("Salesperson and store names are required")
     info = inspect_audio(file.file, file.filename or "recording", settings.max_upload_size_mb * 1024 * 1024)
@@ -137,6 +152,8 @@ def create_upload(db, file, metadata, key):
         )
     )
     if existing:
+        if existing.is_demo != active_demo_mode:
+            raise AppError("This upload key belongs to another data mode. Clear the upload and try again.", 409)
         if existing.request_fingerprint != fingerprint:
             raise AppError(
                 "This upload key was already used for a different request. Clear the upload and try again.",
@@ -159,6 +176,7 @@ def create_upload(db, file, metadata, key):
         recording_date=metadata["recording_date"],
         consent=metadata.get("consent", False),
         is_test=metadata["is_test"],
+        is_demo=active_demo_mode,
         status="uploading",
     )
     db.add(session)

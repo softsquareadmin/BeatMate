@@ -8,7 +8,7 @@ import json
 
 from sqlalchemy import text
 
-from backend.app.repositories.common import organization_id
+from backend.app.repositories.common import get_demo_mode, organization_id
 
 
 def product_key(alias="p"):
@@ -22,7 +22,7 @@ WITH ranked AS (
  SELECT r.*, row_number() OVER (PARTITION BY r.session_id
  ORDER BY r.completed_at DESC NULLS LAST, r.created_at DESC, r.id DESC) AS rank
  FROM analysis_runs r JOIN sessions s ON s.id=r.session_id
- WHERE s.organization_id=:org AND NOT s.is_test AND r.status='completed'
+ WHERE s.organization_id=:org AND s.is_demo=:demo_mode AND NOT s.is_test AND r.status='completed'
  AND s.recording_date >= (CAST(:start AS date)::timestamp AT TIME ZONE 'Asia/Kolkata')
  AND s.recording_date < ((CAST(:end AS date)+1)::timestamp AT TIME ZONE 'Asia/Kolkata')
 ), selected AS (
@@ -44,7 +44,7 @@ WITH ranked AS (
  FROM sessions s JOIN ranked r ON r.session_id=s.id AND r.rank=1
  LEFT JOIN audio_files a ON a.session_id=s.id
  LEFT JOIN analysis_results x ON x.run_id=r.id
- WHERE s.organization_id=:org AND NOT s.is_test
+ WHERE s.organization_id=:org AND s.is_demo=:demo_mode AND NOT s.is_test
 ), scoped AS (
  SELECT * FROM selected b WHERE day BETWEEN :start AND :end
  AND (:salesperson='' OR salesperson=:salesperson)
@@ -80,7 +80,7 @@ WITH ranked AS (
 """.replace("PRODUCT_KEY_COMPETITOR", product_key("cp")).replace("PRODUCT_KEY", product_key())
 
 
-def params(filters):
+def params(filters, db):
     from backend.app.services.analytics import policy
 
     names = {filters.competitor}
@@ -89,7 +89,10 @@ def params(filters):
         for alias, canonical in policy()["competitor_aliases"].items()
         if canonical == filters.competitor
     )
-    return {**filters.model_dump(), "org": organization_id(), "competitor_names": json.dumps(sorted(names))}
+    return {
+        **filters.model_dump(), "org": organization_id(), "demo_mode": get_demo_mode(db),
+        "competitor_names": json.dumps(sorted(names)),
+    }
 
 
 def version(db):
@@ -97,13 +100,13 @@ def version(db):
     return str(
         db.execute(
             text("""
-    SELECT md5(concat(
+    SELECT md5(concat(:demo_mode,
       (SELECT concat(count(*),max(created_at),sum(hashtext(concat(id,status,completed_at))::bigint))
-       FROM analysis_runs WHERE session_id IN (SELECT id FROM sessions WHERE organization_id=:org)),
+       FROM analysis_runs WHERE session_id IN (SELECT id FROM sessions WHERE organization_id=:org AND is_demo=:demo_mode)),
       (SELECT concat(count(*),sum(hashtext(concat(id,status,session_mode,visit_date,visit_time,store,address,salesperson))::bigint))
-       FROM scheduled_visits WHERE organization_id=:org)))
+       FROM scheduled_visits WHERE organization_id=:org AND is_demo=:demo_mode)))
     """),
-            {"org": organization_id()},
+            {"org": organization_id(), "demo_mode": get_demo_mode(db)},
         ).scalar_one()
     )
 
@@ -130,7 +133,7 @@ def conversations(db, filters):
     FROM scoped GROUP BY day,salesperson,territory,store,address,store_key,configuration,rubric,v2,outcome
     """
             ),
-            params(filters),
+            params(filters, db),
         ).mappings()
     ]
 
@@ -236,12 +239,12 @@ def topic(db, filters, name):
     if name == "retailer_insights":
         query += " AND response->'coverage'->>'retailer_insights' IN ('assessed','discussed','not_discussed')"
         query += " AND (:concern='' OR j->>'category'=:concern)"
-    rows = [dict(r) for r in db.execute(text(query), params(filters)).mappings()]
+    rows = [dict(r) for r in db.execute(text(query), params(filters, db)).mappings()]
     if name == "evaluations":
         definitions = {
             str(r["run_id"]): r["config_snapshot"].get("criteria", [])
             for r in db.execute(
-                text(SELECTED + "SELECT run_id,config_snapshot FROM scoped"), params(filters)
+                text(SELECTED + "SELECT run_id,config_snapshot FROM scoped"), params(filters, db)
             ).mappings()
         }
         for row in rows:
@@ -280,7 +283,7 @@ def options(db, filters):
         r["configuration"]: r["name"]
         for r in db.execute(
             text(SELECTED + "SELECT configuration,config_snapshot->>'name' AS name FROM scoped"),
-            params(empty),
+            params(empty, db),
         ).mappings()
     }
     result["rubric_labels"] = {
@@ -300,9 +303,9 @@ def schedule(db, filters):
       count(*) FILTER(WHERE status='completed') AS completed,
       count(*) FILTER(WHERE status='completed' AND session_mode='live') AS live,
       count(*) FILTER(WHERE status='completed' AND session_mode='recording') AS recording
-      FROM scheduled_visits WHERE organization_id=:org AND visit_date BETWEEN :start AND :end
+      FROM scheduled_visits WHERE organization_id=:org AND is_demo=:demo_mode AND visit_date BETWEEN :start AND :end
     """),
-            params(filters),
+            params(filters, db),
         )
         .mappings()
         .one()
@@ -319,13 +322,13 @@ def sessions(db, filters, page=1, size=25):
     rows = [
         dict(r)
         for r in db.execute(
-            text(query), {**params(filters), "size": size, "offset": (page - 1) * size}
+            text(query), {**params(filters, db), "size": size, "offset": (page - 1) * size}
         ).mappings()
     ]
     total = (
         rows[0]["total"]
         if rows
-        else db.execute(text(SELECTED + "SELECT count(*) FROM scoped"), params(filters)).scalar_one()
+        else db.execute(text(SELECTED + "SELECT count(*) FROM scoped"), params(filters, db)).scalar_one()
     )
     return {"total": total, "rows": rows, "page": page, "page_size": size}
 
@@ -360,6 +363,6 @@ def details(db, filters, name, page=1, size=25):
     return [
         dict(r)
         for r in db.execute(
-            text(query), {**params(filters), "size": size, "offset": (page - 1) * size, "topic": name}
+            text(query), {**params(filters, db), "size": size, "offset": (page - 1) * size, "topic": name}
         ).mappings()
     ]
