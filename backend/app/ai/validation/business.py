@@ -41,12 +41,7 @@ def pack_key(value):
     return str(amount.normalize()) + unit
 
 
-def validate_business(result, config, knowledge, evidence=None):
-    if evidence is not None:
-        segment_ids = {s.segment_id for s in evidence.segments}
-        for objection in result.competitive_objections:
-            if set(objection.concern_segment_ids) - segment_ids:
-                raise AppError("Competitive objection references unknown conversation segments")
+def validate_business(result, config, knowledge):
     groups = (
         (result.products, "product_id"),
         (result.sales_opportunities, "opportunity_id"),

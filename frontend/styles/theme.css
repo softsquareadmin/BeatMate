@@ -44,14 +44,6 @@
 [class*="st-key-report_click_table_"][class*="market_rows"]{overflow-x:auto!important}
 [class*="st-key-report_click_table_"][class*="market_rows"] .columns-4{grid-template-columns:1.3fr 1.4fr 1.2fr 1.1fr;min-width:520px}
 [class*="st-key-report_click_row_"][class*="market_rows"]{min-width:520px}
-[class*="st-key-report_click_table_"][class*="market_rows"] .columns-5{grid-template-columns:1.3fr 1.4fr 1.2fr 1.1fr 64px;min-width:584px}
-[class*="st-key-report_click_row_"][class*="market_rows"]:has([class*="st-key-market_audio_action_"]){min-width:584px}
-:is([data-testid="stLayoutWrapper"],[data-testid="stVerticalBlockBorderWrapper"]):has(> [class*="st-key-market_audio_action_"]){position:absolute;right:0;top:0;bottom:0;width:64px!important;z-index:3}
-[class*="st-key-market_audio_action_"]{height:100%;justify-content:center;align-items:center}
-[class*="st-key-report_click_row_"] [class*="st-key-market_audio_action_"] [data-testid="stElementContainer"]:has([data-testid="stButton"]){position:relative!important;inset:auto!important;height:auto!important;width:auto!important}
-[class*="st-key-report_click_row_"] [class*="st-key-market_audio_action_"] button{width:44px!important;height:36px!important;min-height:36px!important;padding:4px!important;background:white!important;border:1px solid var(--line)!important;border-radius:8px!important;color:var(--navy)!important}
-[class*="st-key-report_click_row_"] [class*="st-key-market_audio_action_"] button:disabled{opacity:.4;cursor:not-allowed}
-[class*="st-key-market_audio_action_"] button p{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 [class*="st-key-report_click_table_"]{gap:0!important;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 [class*="st-key-report_click_row_"]{position:relative;gap:0!important;border-top:1px solid #E8EDF5;min-height:44px}
 [class*="st-key-report_click_row_"] [data-testid="stElementContainer"]:has(> [data-testid="stButton"]){position:absolute!important;inset:0;height:100%!important;width:100%!important;z-index:2}

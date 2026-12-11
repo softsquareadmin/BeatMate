@@ -88,3 +88,49 @@ def test_home_reads_persisted_visits_and_counts_follow_selected_date(ui_api, mon
     summary = next(item.value for item in app.markdown if 'class="bm-home-summary"' in item.value)
     assert "Total Visits Today" not in summary
     assert summary.count('<strong>0</strong>') == 4
+
+
+@pytest.mark.parametrize("days_ahead", [0, 3])
+def test_scheduled_upload_date_prefill_has_no_widget_warning(ui_api, monkeypatch, days_ahead):
+    from streamlit.elements.lib import policies
+
+    monkeypatch.setattr(policies, "_shown_default_value_warning", False)
+    today = datetime.now(IST).date()
+    visit_day = today + timedelta(days=days_ahead)
+    visit = {"id": "scheduled-upload", "store": "ABC Enterprise", "address": "12 Market Road",
+             "salesperson": "Visit Rep", "visit_date": visit_day.isoformat(),
+             "configuration_id": "20000000-0000-0000-0000-000000000001"}
+    original_get = api.get
+
+    def get(path, **kwargs):
+        if path == "/visits":
+            return [visit] if kwargs["params"]["visit_date"] == visit_day.isoformat() else []
+        return original_get(path, **kwargs)
+
+    monkeypatch.setattr(api, "get", get)
+    app = AppTest.from_string(
+        "import streamlit as st\n"
+        "from frontend.views import home, upload\n"
+        "st.session_state.setdefault('role', 'sales')\n"
+        "if st.session_state.get('navigation', 'Home') == 'Home':\n"
+        "    home.render()\n"
+        "else:\n"
+        "    upload.render()\n"
+    ).run()
+    if days_ahead:
+        app.date_input(key="home:date").set_value(visit_day).run()
+    app.button(key="home_upload:scheduled-upload").click().run()
+    assert not app.exception
+    prefix = "upload:" + app.session_state["upload_key:main"] + ":"
+    assert app.date_input(key=prefix + "date").value == visit_day
+    assert not app.warning
+    assert app.text_input(key=prefix + "store").value == visit["store"]
+    edited_day = visit_day + timedelta(days=1)
+    app.date_input(key=prefix + "date").set_value(edited_day).run()
+    assert app.date_input(key=prefix + "date").value == edited_day
+    assert not app.exception and not app.warning
+    app.button(key=prefix + "clear").click().run()
+    fresh_prefix = "upload:" + app.session_state["upload_key:main"] + ":"
+    assert fresh_prefix != prefix
+    assert app.date_input(key=fresh_prefix + "date").value == today
+    assert not app.exception and not app.warning

@@ -91,6 +91,7 @@ def test_missing_evidence_blocks_test_button(monkeypatch):
 
 
 def test_formatted_preview_and_save_are_explicit_and_survive_reruns(monkeypatch, config, evidence, business_analysis):
+    from backend.app.ai.orchestration.corrections import combined_metrics
     from backend.app.core.analysis_policy import analysis_policy
     from backend.app.services.reasoning_tests import run_test
     from tests.unit.test_reasoning_tests import ReasoningOnlyClient
@@ -102,18 +103,16 @@ def test_formatted_preview_and_save_are_explicit_and_survive_reruns(monkeypatch,
         "metadata": {"store": "Test Store", "salesperson": "Test Rep", "recording_date": "2026-12-09"},
         "package": evidence.model_dump(mode="json"),
     }
-    invalid = copy.deepcopy(business_analysis)
-    invalid.evaluations = []
-
-    class RepairClient(ReasoningOnlyClient):
-        def complete(self, *args):
-            self.output = invalid if not self.calls else business_analysis
-            return super().complete(*args)
-
-    client = RepairClient(None)
+    client = ReasoningOnlyClient(business_analysis)
     result = run_test(context, "test/reasoning", client)
     assert result["status"] == "passed"
-    assert len(client.calls) == 2
+    assert len(client.calls) == 1
+    # A previously generated preview can still carry historical retry usage.
+    failed = copy.deepcopy(result["attempts"][0])
+    failed.update(status="validation_failed", error="Historical validation error")
+    failed["output"]["evaluations"] = []
+    result["attempts"].insert(0, failed)
+    result["metrics"] = combined_metrics(result["attempts"])
     calls = []
 
     def unexpected_get(*args, **kwargs):
@@ -149,4 +148,4 @@ def test_formatted_preview_and_save_are_explicit_and_survive_reruns(monkeypatch,
     app.run()
     assert not any(b.label == "Save session" for b in app.button)
     assert len(calls) == 1
-    assert len(client.calls) == 2  # Preview/save/rerun cannot trigger more inference.
+    assert len(client.calls) == 1  # Preview/save/rerun cannot trigger more inference.

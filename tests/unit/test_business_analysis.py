@@ -458,10 +458,14 @@ def test_clickable_rows_open_both_details_from_cache(structured_report, monkeypa
     ).run()
     app.radio(key="report:run:tab").set_value("competition").run()
     assert not any("Competitors identified" in m.value or "<h3>Competitive objections" in m.value for m in app.markdown)
+    assert not any(button.label == "Play" for button in app.button)
+    assert not app.get("audio")
+    assert not any("<span>Audio</span>" in m.value for m in app.markdown)
     app.button(key="detail:report:run:market_rowsP1").click().run()
     assert not app.exception
     assert any("Test Competitor" in item.value for item in app.markdown)
     assert any("Retailer objection" in item.value for item in app.markdown)
+    assert not app.get("audio")
     assert paths == ["/sessions/session/runs/run/report"]
 
 
@@ -507,7 +511,11 @@ def test_objection_labels_are_dynamic_short_and_backward_compatible(business_ana
     from backend.app.schemas.business_analysis import CompetitiveObjection
 
     old = business_analysis.competitive_objections[0].model_dump(exclude={"objection_label"})
+    old["concern_segment_ids"] = ["s1", "s2"]
     assert CompetitiveObjection.model_validate(old).objection_label is None
+    assert "concern_segment_ids" not in CompetitiveObjection.model_json_schema()["properties"]
+    assert "concern_segment_ids" not in CompetitiveObjection.model_validate(old).model_dump()
+    assert old["concern_segment_ids"] == ["s1", "s2"]
     for name in ("Shelf turnover", "Credit gap", "Seasonal demand shift"):
         assert CompetitiveObjection.model_validate({**old, "objection_label": name}).objection_label == name
     with pytest.raises(ValidationError, match="at most three words"):

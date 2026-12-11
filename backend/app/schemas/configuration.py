@@ -166,13 +166,14 @@ class PlatformSettings(PlatformDataSettings):
     reasoning_model: str = Field(min_length=1, max_length=200)
     audio_reasoning_effort: ReasoningEffort | None = None
     reasoning_effort: ReasoningEffort | None = None
-    max_retries: int = Field(2, ge=0, le=5)
+    max_retries: Literal[0] = 0
     retention_days: int = Field(90, ge=1, le=3650)
 
     @model_validator(mode="before")
     @classmethod
-    def ignore_retired_verification_setting(cls, value):
+    def ignore_retired_settings(cls, value):
         if isinstance(value, dict):
             value = dict(value)
             value.pop("supplementary_audio_verification", None)
+            value.pop("max_retries", None)
         return value

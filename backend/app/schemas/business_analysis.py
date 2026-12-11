@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from backend.app.schemas.analysis import Evaluation
 from backend.app.schemas.configuration import StrictModel
@@ -141,13 +141,16 @@ class CompetitiveObjection(StrictModel):
         default=None, min_length=1,
         description="A model-named objection category of one to three words; no predefined taxonomy.",
     )
-    concern_segment_ids: list[str] = Field(
-        default_factory=list,
-        description="Exact stored segment IDs where the retailer voices this competitor concern; never invented timestamps.",
-    )
     salesperson_response: str | None
     resolution: Literal["resolved", "partially_resolved", "unresolved", "unknown"]
     recommended_response: str | None
+
+    @model_validator(mode="before")
+    @classmethod
+    def ignore_legacy_audio_references(cls, value):
+        if isinstance(value, dict):
+            return {k: v for k, v in value.items() if k != "concern_segment_ids"}
+        return value
 
     @field_validator("objection_label")
     @classmethod

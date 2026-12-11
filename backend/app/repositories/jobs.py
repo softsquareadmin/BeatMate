@@ -10,32 +10,33 @@ from backend.app.models.entities import AnalysisRun, Conversation, ProcessingJob
 
 def claim(db, lease_seconds):
     now = utcnow()
-    # Expired jobs with an exhausted attempt budget need a terminal status.
+    # Never replay an attempted job automatically, including jobs saved before
+    # automatic retries were removed. Manual Retry resets attempt to zero.
     exhausted = db.scalars(
         select(ProcessingJob)
         .where(
-            ProcessingJob.status == "running",
-            ProcessingJob.lease_until < now,
-            ProcessingJob.attempt >= ProcessingJob.max_attempts,
+            or_(
+                (ProcessingJob.status == "running") & (ProcessingJob.lease_until < now),
+                (ProcessingJob.status == "queued") & (ProcessingJob.attempt > 0),
+            ),
         )
         .with_for_update(skip_locked=True)
     ).all()
     for job in exhausted:
         job.status, job.error = (
             "failed",
-            "Worker was interrupted and the retry budget is exhausted. Retry this analysis run.",
+            job.error or "Worker was interrupted. Automatic retries are disabled; retry this analysis run manually.",
         )
+        job.lease_token, job.lease_until = None, None
         run = db.get(AnalysisRun, job.run_id)
         run.status, run.error = "failed", job.error
         db.get(Conversation, job.session_id).status = "failed"
     job = db.scalar(
         select(ProcessingJob)
         .where(
-            or_(
-                (ProcessingJob.status == "queued") & (ProcessingJob.available_at <= now),
-                (ProcessingJob.status == "running") & (ProcessingJob.lease_until < now),
-            ),
-            ProcessingJob.attempt < ProcessingJob.max_attempts,
+            ProcessingJob.status == "queued",
+            ProcessingJob.available_at <= now,
+            ProcessingJob.attempt == 0,
         )
         .order_by(ProcessingJob.available_at)
         .with_for_update(skip_locked=True)

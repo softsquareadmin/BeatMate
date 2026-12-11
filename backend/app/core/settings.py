@@ -23,7 +23,6 @@ class Settings(BaseSettings):
     default_reasoning_model_alias: str = "beatmate-reasoning"
     model_config_file: str = "config/models.yaml"
     max_upload_size_mb: int = Field(50, ge=1, le=2000)
-    max_retry_attempts: int = Field(2, ge=0, le=5)
     signed_url_expiry_seconds: int = Field(300, ge=30, le=3600)
     retention_days: int = Field(90, ge=1, le=3650)
     job_lease_seconds: int = Field(120, ge=30, le=3600)

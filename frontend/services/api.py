@@ -131,11 +131,6 @@ def _route_get(path, params, binary):
         return _get_report(m[1], m[2])
     if m := re.fullmatch(r"/sessions/([^/]+)/runs/([^/]+)/export", path):
         return _export_report(m[1], m[2], params.get("format", "json"))
-    if m := re.fullmatch(r"/sessions/([^/]+)/runs/([^/]+)/concern-audio", path):
-        from backend.app.services.concern_audio import concern_audio
-
-        with _db() as db:
-            return concern_audio(db, UUID(m[1]), UUID(m[2]), params.get("row_id", ""))
     if m := re.fullmatch(r"/sessions/([^/]+)/audio", path):
         return _get_audio(m[1])
     if m := re.fullmatch(r"/sessions/([^/]+)/runs", path):

@@ -250,7 +250,7 @@ class ProcessingJob(Identity, Base):
     status: Mapped[str] = mapped_column(String(40), default="queued", index=True)
     stage: Mapped[str] = mapped_column(String(80), default="queued")
     attempt: Mapped[int] = mapped_column(Integer, default=0)
-    max_attempts: Mapped[int] = mapped_column(Integer, default=3)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=1)
     lease_token: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True))
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

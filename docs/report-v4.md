@@ -8,7 +8,7 @@ For an existing database, run **`database/updates/20261203_business_analysis_v2.
 
 The update adds:
 
-- `conversation_evidence.schema_version` identifies the evidence contract. New packages use `4.0`, restoring original-recording speech timestamps; older timed and untimed packages remain readable. Existing timestamp columns are reused. Installations that have not yet applied `database/updates/20261209_untimed_evidence.sql` still need that update for nullable times.
+- `conversation_evidence.schema_version` identifies the evidence contract. New packages use `5.0`, with no timestamp fields. Older timed and untimed packages remain readable without rewriting saved evidence. Existing timestamp columns remain nullable and are not populated by new processing. Installations that have not yet applied `database/updates/20261209_untimed_evidence.sql` still need that update for nullable times.
 - `analysis_runs.analysis_schema_version`, `analysis_policy_version`, `analysis_policy_snapshot`, `presentation_policy_version`.
 - Nullable `analysis_runs.visit_outcome`, `products_discussed_count`, `products_accepted_count`; existing `overall_score` remains the weighted percentage.
 - A partial visit-outcome index for completed runs.
@@ -17,16 +17,16 @@ New fields on old runs stay null; old data is not backfilled with invented struc
 
 ## Processing contract
 
-1. The original audio remains private in Supabase Storage. The configured audio-capable model receives it through the existing inline or provider-file transport. The `audio-v5` prompt and evidence `4.0` schema preserve speaker roles, faithful English speech, uncertain source excerpts, and original-recording `start_seconds`/`end_seconds`. Unknown times remain null. Timing pairs, conversation order, recording bounds, completeness and role/reference checks are validated. Original audio is not included in Pass 2.
+1. The original audio remains private in Supabase Storage. The configured audio-capable model receives it through the existing inline or provider-file transport. The `audio-v6` prompt and evidence `5.0` schema preserve speaker roles, faithful English speech and uncertain source excerpts. Consecutive speech stays grouped by speaker turn; the model does not extract timestamps or split turns into smaller replay clips. Completeness and role/reference checks are validated. Original audio is not included in Pass 2.
 2. Pass 2 receives the **stored validated Pass 1 package**, session metadata, configuration objective and roles, the ten backend topics, every evaluation criterion and five-band rubric, backend classifications, company context, product catalogue and date/territory-filtered schemes. Catalogue records now include their persistent IDs for reliable references. Repeated rubric descriptions are sent once with per-criterion references. Empty/irrelevant configuration fields and generic response-type flags are omitted.
-3. `business-v13` asks for one typed `BusinessAnalysisResponse` (`schema_version: "2.0"`) in one normal reasoning request. Each competitive objection can link its original speech through `concern_segment_ids`, validated against the supplied Pass 1 package. These links and short objection labels remain optional when reading historical results. Retries remain owned by the persistent worker; no additional section or playback model requests are made.
+3. `business-v14` asks for one typed `BusinessAnalysisResponse` (`schema_version: "2.0"`) in one normal reasoning request. Competitive objections retain their short labels, full explanations and salesperson responses, with no audio segment links. Historical `concern_segment_ids` are ignored when loading results without rewriting stored reports. Provider errors and business-validation failures stop after the first attempt. The worker and Model Test make no automatic retry or correction calls; no additional section or playback model requests are made.
 4. Python validates references, canonicalizes compatible duplicate products and derives metrics. A single completion transaction persists JSONB, evaluation rows, summary columns and completed status. Reanalysis creates a new run and reuses the existing independent Pass 1 package.
 
-### Competitor concern audio
+### Competitor details
 
-Each combined competitor row has a Play button after Resolution. Playback resolves the row's stored concern segment IDs against that run's evidence, validates timestamps against the original recording, and uses FFmpeg to cut and join the relevant ranges in recording order. Overlapping ranges are merged; intervening unrelated audio is excluded. The resulting WAV is served through `GET /api/sessions/{session_id}/runs/{run_id}/concern-audio?row_id=...`, or the same backend service in Streamlit. Session/run ownership is checked before accessing private recordings. No AI is called on playback, and Streamlit reuses clip bytes within the session.
+Each combined competitor row shows Product / Pack, Competitors, Objection and Resolution. Clicking a row opens the full competitor information, objections and responses. The report has no competitor audio column, Play buttons or extracted clips; the concern-audio endpoint and clipping service have been removed.
 
-Missing timestamps or links disable playback. Text-only reanalysis reuses existing evidence and cannot add missing timing: older untimed recordings need fresh processing from audio (a new upload). Previously saved reports and evidence are never rewritten automatically. Model-generated timestamps are not forced alignment and may be approximate; null/invalid boundaries never fall back to guessed clips.
+Full-recording playback remains available in View Conversation. Previously saved reports, evidence and recordings are never rewritten automatically. Restart the API, worker and Streamlit to use the updated processing and report UI. Failed audio extraction can then be retried with the new prompt; Retry still retains the run's saved model and thinking settings.
 
 | Module | Consolidated topics |
 |---|---|

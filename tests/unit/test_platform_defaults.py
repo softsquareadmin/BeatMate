@@ -65,14 +65,17 @@ def test_saved_defaults_are_used_by_subsequent_runs_and_old_runs_keep_their_snap
         "demo_mode": True,
         "analytics_data_source": "Demo data",
     }
-    assert api.put("/platform/settings", json=defaults) == defaults
+    saved = api.put("/platform/settings", json=defaults)
+    assert saved["max_retries"] == 0
+    defaults = {**defaults, "max_retries": 0}
+    assert saved == defaults
     assert api.get("/platform/settings") == defaults
     assert db.row.settings == defaults  # Contains IDs and settings only, never credentials.
     session = SimpleNamespace(id=uuid4(), recording_date=sessions.utcnow(), territory="")
     first, first_job = sessions.new_run(db, session, uuid4())
     assert first.settings_snapshot == defaults
     assert first.model_alias == defaults["reasoning_model"]
-    assert first_job.max_attempts == 4
+    assert first_job.max_attempts == 1
     updated = {**defaults, "reasoning_model": "openai/gpt-4.1"}
     updated.pop("reasoning_effort")
     api.put("/platform/settings", json=updated)

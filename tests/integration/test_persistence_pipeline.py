@@ -145,7 +145,7 @@ def test_idempotent_upload_and_consent(db, config, wav_bytes, monkeypatch):
     assert db.get(Conversation, unconfirmed["id"]).consent is False
 
 
-def test_two_pass_retry_reuses_evidence_and_preserves_previous_reports(
+def test_two_pass_manual_retry_reuses_evidence_and_preserves_previous_reports(
     db, pg_engine, config, evidence, business_analysis, wav_bytes, monkeypatch
 ):
     session, metadata, _ = prepare(db, config, wav_bytes, monkeypatch)
@@ -158,9 +158,10 @@ def test_two_pass_retry_reuses_evidence_and_preserves_previous_reports(
     db.expire_all()
     assert db.scalar(select(EvidenceRow).where(EvidenceRow.session_id == session["id"])) is not None
     job = db.get(ProcessingJob, job_id)
-    assert job.status == "queued"
-    job.available_at = utcnow() - timedelta(seconds=1)
-    db.commit()
+    assert job.status == "failed"
+    assert claim(db, 120) is None
+    assert llm.calls == ["pass1", "pass2"]
+    sessions.retry(db, session["id"], job.run_id)
     reservation = claim(db, 120)
     Pipeline(pg_engine, *reservation, llm_client=llm, storage_factory=TestModeStorage).process()
     db.expire_all()
@@ -193,13 +194,19 @@ def test_two_pass_retry_reuses_evidence_and_preserves_previous_reports(
     assert db.scalar(select(func.count()).select_from(AnalysisRun)) == 0
 
 
-def test_expired_leases_are_fenced_and_recovered(db, pg_engine, config, wav_bytes, monkeypatch):
+def test_expired_leases_require_manual_retry(db, pg_engine, config, wav_bytes, monkeypatch):
     prepare(db, config, wav_bytes, monkeypatch)
     job_id, first_token = claim(db, 120)
     assert heartbeat(pg_engine, job_id, first_token, 120)
     job = db.get(ProcessingJob, job_id)
+    job.max_attempts = 6  # An older saved budget must not replay a billed request.
     job.lease_until = utcnow() - timedelta(seconds=1)
     db.commit()
+    assert claim(db, 120) is None
+    db.refresh(job)
+    assert job.status == "failed"
+    sessions.retry(db, job.session_id, job.run_id)
+    assert job.max_attempts == 1
     second_id, second_token = claim(db, 120)
     assert second_id == job_id and second_token != first_token
     with pytest.raises(LeaseLost):

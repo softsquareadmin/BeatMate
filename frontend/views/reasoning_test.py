@@ -2,7 +2,6 @@ import json
 
 import streamlit as st
 
-from backend.app.ai.orchestration.corrections import MAX_VALIDATION_RETRIES
 from frontend.components.design import title
 from frontend.services import api
 from frontend.views.platform import _saved_provider, reasoning_effort_select
@@ -60,8 +59,7 @@ def render():
             key=f"reasoning_test_effort:{model}",
         )
         st.caption(
-            f"Each Test makes one billable reasoning request and up to {MAX_VALIDATION_RETRIES} "
-            "automatic correction requests if business validation fails. "
+            "Each Test makes one reasoning request. Failed requests are not retried automatically. "
             "Results stay temporary until you click Save session."
         )
         if st.button("Test", type="primary", disabled=not model):

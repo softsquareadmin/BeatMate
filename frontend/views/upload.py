@@ -35,6 +35,7 @@ def upload_controls(configurations, test_configuration=None):
     st.session_state.setdefault("upload_key:" + flow, str(uuid4()))
     suffix = st.session_state["upload_key:" + flow]
     prefix = f"upload:{suffix}:"
+    st.session_state.setdefault(prefix + "date", datetime.now(IST).date())
     if not test_configuration:
         st.session_state.setdefault(prefix + "salesperson", os.getenv("DISPLAY_NAME", ""))
         if st.session_state.get(prefix + "configuration") not in {r["id"] for r in configurations}:
@@ -47,13 +48,13 @@ def upload_controls(configurations, test_configuration=None):
         with details, st.container(key="upload_visit_" + flow):
             if test_configuration:
                 section("Visit details", number=1)
-                date = st.date_input("Recording date", value=datetime.now(IST).date(), key=prefix + "date")
+                date = st.date_input("Recording date", key=prefix + "date")
             else:
                 heading, recording_date = st.columns([1, 1.05], vertical_alignment="center")
                 with heading:
                     section("Visit details", number=1)
                 date = recording_date.date_input(
-                    "Recording date", value=datetime.now(IST).date(), key=prefix + "date"
+                    "Recording date", key=prefix + "date"
                 )
             if test_configuration:
                 config_id = test_configuration["id"]

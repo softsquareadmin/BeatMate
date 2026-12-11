@@ -1,17 +1,12 @@
 import json
 import time
 from contextlib import contextmanager
-from datetime import timedelta
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.ai.orchestration.corrections import (
-    MAX_VALIDATION_RETRIES,
-    correction_messages,
-    validate_response,
-)
+from backend.app.ai.orchestration.corrections import validate_response
 from backend.app.ai.prompts import audio_understanding, business_analysis
 from backend.app.ai.validation.results import validate_evidence
 from backend.app.core.analysis_policy import analysis_policy
@@ -193,7 +188,7 @@ class Pipeline:
                 )
             del data, messages
             self.stage("validating_evidence")
-            validate_evidence(package, run.config_snapshot["roles"], audio.duration_seconds)
+            validate_evidence(package, run.config_snapshot["roles"])
             with Session(self.engine) as db:
                 fenced(db, self.job_id, self.token)
                 evidence_row = EvidenceRow(
@@ -224,8 +219,6 @@ class Pipeline:
                             session_id=session.id,
                             segment_id=segment.segment_id,
                             speaker_id=segment.speaker_id,
-                            start_seconds=segment.start_seconds,
-                            end_seconds=segment.end_seconds,
                             data=segment.model_dump(),
                         )
                     )
@@ -249,7 +242,7 @@ class Pipeline:
                 "Evidence exceeds the selected reasoning model's context budget. Choose a larger-context deployment."
             )
         result, metrics = self.analyze_business(
-            alias, messages, model, run, session, job.attempt, config, audio, package,
+            alias, messages, model, run, session, job.attempt, config,
         )
         self.stage("calculating_scores")
         metrics_summary = business_metrics(result, config)
@@ -286,35 +279,23 @@ class Pipeline:
             db.get(Conversation, session.id).status = "completed"
             db.commit()
 
-    def analyze_business(self, alias, messages, model, run, session, attempt, config, audio, evidence=None):
-        request = messages
-        for correction in range(MAX_VALIDATION_RETRIES + 1):
-            try:
-                return self.call(
-                    alias, "pass2", request, BusinessAnalysisResponse, model, run.id, session.id,
-                    attempt + correction,
-                    validator=lambda result: validate_response(result, config, run.knowledge_snapshot, evidence),
-                )
-            except AppError as error:
-                invalid = getattr(error, "invalid_analysis", None)
-                if invalid is None or correction == MAX_VALIDATION_RETRIES:
-                    raise
-                request = correction_messages(messages, invalid, error)
-                self.save_prompt("pass2", request, BusinessAnalysisResponse, model, audio)
+    def analyze_business(self, alias, messages, model, run, session, attempt, config):
+        return self.call(
+            alias, "pass2", messages, BusinessAnalysisResponse, model, run.id, session.id, attempt,
+            validator=lambda result: validate_response(result, config, run.knowledge_snapshot),
+        )
 
     def fail(self, error):
         if isinstance(error, LeaseLost):
             return
         with Session(self.engine) as db:
             job = fenced(db, self.job_id, self.token)
-            retryable = isinstance(error, LLMError) and error.transient and job.attempt < job.max_attempts
             message = (
                 error.message
                 if isinstance(error, AppError)
                 else "Processing failed unexpectedly. Check worker logs and retry this run."
             )
-            job.status, job.error = ("queued" if retryable else "failed"), message
-            job.available_at = utcnow() + timedelta(seconds=min(60, 5 * 2**job.attempt))
+            job.status, job.error = "failed", message
             job.lease_token, job.lease_until = None, None
             run = db.get(AnalysisRun, job.run_id)
             run.status, run.error = job.status, message

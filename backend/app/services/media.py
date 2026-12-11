@@ -1,6 +1,5 @@
 import hashlib
 import json
-import math
 import os
 import shutil
 import subprocess
@@ -115,37 +114,3 @@ def prepare_audio(data, suffix, model):
     if audio_format not in model["audio_formats"]:
         raise AppError("The selected audio model does not support this recording format. Choose a compatible model.")
     return data, audio_format
-
-
-def extract_audio_ranges(data, filename, ranges):
-    """Precisely decode/cut stored ranges and join disjoint concerns in time order."""
-    ffmpeg = media_executable("ffmpeg")
-    if not ffmpeg:
-        raise AppError("Install FFmpeg to play concern audio.", 503)
-    suffix = Path(filename.replace("\\", "/")).suffix.lower()
-    if suffix not in MIMES or not ranges:
-        raise AppError("Concern audio is unavailable", 409)
-    with tempfile.TemporaryDirectory(prefix="beatmate-concern-") as directory:
-        source, target = Path(directory) / ("recording" + suffix), Path(directory) / "concern.wav"
-        source.write_bytes(data)
-        duration = probe_file(source)
-        for start, end in ranges:
-            if not math.isfinite(start) or not math.isfinite(end) or not 0 <= start < end <= duration:
-                raise AppError("Concern timestamps are outside the original recording", 409)
-        filters = [
-            f"[0:a:0]atrim=start={start:.6f}:end={end:.6f},asetpts=PTS-STARTPTS[c{index}]"
-            for index, (start, end) in enumerate(ranges)
-        ]
-        filters.append("".join(f"[c{i}]" for i in range(len(ranges)))
-                       + f"concat=n={len(ranges)}:v=0:a=1[clip]")
-        try:
-            result = subprocess.run(
-                [ffmpeg, "-nostdin", "-v", "error", "-i", str(source), "-filter_complex", ";".join(filters),
-                 "-map", "[clip]", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(target)],
-                capture_output=True, timeout=120, check=False,
-            )
-        except (OSError, subprocess.TimeoutExpired) as error:
-            raise AppError("Concern audio could not be prepared. Please retry.", 503) from error
-        if result.returncode or not target.is_file():
-            raise AppError("Concern audio could not be extracted from this recording", 503)
-        return target.read_bytes()

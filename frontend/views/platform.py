@@ -142,13 +142,6 @@ def processing_settings(current, providers):
                 )
             elif ids:
                 st.caption(f"{len(ids)} compatible models available.")
-    retries = st.number_input(
-        "Maximum Retries",
-        min_value=0,
-        max_value=5,
-        value=current["max_retries"],
-        key="platform_max_retries",
-    )
     retention = st.number_input(
         "Recording retention (days)",
         min_value=1,
@@ -167,7 +160,6 @@ def processing_settings(current, providers):
                     **{("audio_reasoning_effort" if stage == "audio" else "reasoning_effort"): effort
                        for stage, effort in efforts.items()
                        if effort is not None},
-                    "max_retries": retries,
                     "retention_days": retention,
                 },
             )

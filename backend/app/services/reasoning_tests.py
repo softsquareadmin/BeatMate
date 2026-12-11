@@ -9,12 +9,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import select, text
 
-from backend.app.ai.orchestration.corrections import (
-    MAX_VALIDATION_RETRIES,
-    combined_metrics,
-    correction_messages,
-    validate_response,
-)
+from backend.app.ai.orchestration.corrections import combined_metrics, validate_response
 from backend.app.ai.prompts import business_analysis
 from backend.app.ai.validation.business import validate_business
 from backend.app.core.analysis_policy import analysis_policy
@@ -111,47 +106,32 @@ def run_test(context, model_alias, client=None, reasoning_effort=None):
         "metrics": {},
         "error": None,
     }
-    result["attempts"] = []
     started = time.monotonic()
-    original_messages = messages
-    for correction in range(MAX_VALIDATION_RETRIES + 1):
-        request = {
-            "messages": copy.deepcopy(messages), "schema": BusinessAnalysisResponse.model_json_schema(),
-            "max_output_tokens": model["max_output_tokens"],
-            "reasoning_effort": reasoning_effort or model.get("default_reasoning_effort"),
-        }
-        result["request"] = request
-        attempt = {"request": request, "output": None, "metrics": {}, "status": "failed", "error": None}
-        result["attempts"].append(attempt)
-        attempt_started = time.monotonic()
+    attempt = {"request": result["request"], "output": None, "metrics": {}, "status": "failed", "error": None}
+    result["attempts"] = [attempt]
+    try:
+        options = {"reasoning_effort": reasoning_effort} if reasoning_effort is not None else {}
+        output, metrics = client.complete(
+            model_alias, messages, BusinessAnalysisResponse, model["max_output_tokens"], **options
+        )
+        attempt["output"] = output.model_dump(mode="json")
+        attempt["metrics"] = copy.deepcopy(metrics)
         try:
-            options = {"reasoning_effort": reasoning_effort} if reasoning_effort is not None else {}
-            output, metrics = client.complete(
-                model_alias, messages, BusinessAnalysisResponse, model["max_output_tokens"], **options
-            )
-            attempt["output"] = output.model_dump(mode="json")
-            attempt["metrics"] = copy.deepcopy(metrics)
-            try:
-                validated = validate_response(output, config, context["knowledge"], package)
-            except AppError as error:
-                attempt["status"] = "validation_failed"
-                attempt["error"] = error.message
-                attempt["metrics"]["details"] = {
-                    **attempt["metrics"].get("details", {}), "validation_failure": True,
-                }
-                if correction < MAX_VALIDATION_RETRIES:
-                    messages = correction_messages(original_messages, attempt["output"], error)
-                    continue
-                break
+            validated = validate_response(output, config, context["knowledge"])
+        except AppError as error:
+            attempt["status"] = "validation_failed"
+            attempt["error"] = error.message
+            attempt["metrics"]["details"] = {
+                **attempt["metrics"].get("details", {}), "validation_failure": True,
+            }
+        else:
             result["report"] = preview_report(context, validated)
             attempt["status"] = "passed"
-            break
-        except LLMError as error:
-            attempt["error"] = error.message
-            attempt["metrics"] = copy.deepcopy(error.metrics)
-            break
-        finally:
-            attempt["duration_seconds"] = time.monotonic() - attempt_started
+    except LLMError as error:
+        attempt["error"] = error.message
+        attempt["metrics"] = copy.deepcopy(error.metrics)
+    finally:
+        attempt["duration_seconds"] = time.monotonic() - started
     last = result["attempts"][-1]
     result.update(status=last["status"], error=last["error"], output=last["output"])
     result["metrics"] = combined_metrics(result["attempts"])

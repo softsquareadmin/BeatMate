@@ -76,6 +76,7 @@ def page():
 def test_provider_switch_updates_models_and_defaults_survive_new_session(platform_api):
     settings, _, calls, saves = platform_api
     app = page()
+    assert not any(item.label == "Maximum Retries" for item in app.number_input)
     assert app.selectbox(key="platform_audio_provider").value == "gemini"
     assert app.selectbox(key="platform_reasoning_provider").value == "anthropic"
     assert not app.expander
@@ -95,7 +96,6 @@ def test_provider_switch_updates_models_and_defaults_survive_new_session(platfor
         {
             "audio_model": "gemini/gemini-2.5-flash",
             "reasoning_model": "openai/gpt-4.1-mini",
-            "max_retries": 2,
             "retention_days": 120,
         }
     ]

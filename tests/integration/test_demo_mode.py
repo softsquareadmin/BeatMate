@@ -261,4 +261,4 @@ def test_database_preferences_apply_across_connections_without_model_credentials
         settings = sessions.platform_settings(fresh)
         assert settings.audio_model == "test/audio"
         assert settings.reasoning_model == "test/reasoning"
-        assert settings.max_retries == 1
+        assert settings.max_retries == 0

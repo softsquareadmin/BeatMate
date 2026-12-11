@@ -37,7 +37,6 @@ def platform_settings(db):
     return PlatformSettings(
         audio_model=settings.default_audio_model_alias,
         reasoning_model=settings.default_reasoning_model_alias,
-        max_retries=settings.max_retry_attempts,
         retention_days=settings.retention_days,
     )
 
@@ -95,7 +94,7 @@ def new_run(db, session, configuration_id, allow_draft=False):
     )
     db.add(run)
     db.flush()
-    job = ProcessingJob(session_id=session.id, run_id=run.id, max_attempts=settings.max_retries + 1)
+    job = ProcessingJob(session_id=session.id, run_id=run.id, max_attempts=1)
     db.add(job)
     db.flush()
     return run, job
@@ -266,6 +265,7 @@ def retry(db, session_id, run_id):
     if other:
         raise AppError("Another analysis job is active for this recording", 409)
     job.status, job.attempt, job.error, job.available_at = "queued", 0, None, utcnow()
+    job.max_attempts = 1
     job.lease_token, job.lease_until = None, None
     run.status, run.error, session.status = "queued", None, "queued"
     db.commit()

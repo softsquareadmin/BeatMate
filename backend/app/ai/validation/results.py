@@ -3,14 +3,10 @@ from decimal import ROUND_HALF_UP, Decimal
 from backend.app.core.errors import AppError
 
 
-def validate_evidence(package, roles, duration_seconds=None):
+def validate_evidence(package, roles):
     allowed = {r["name"] for r in roles} | {"Unknown", "Other / Unknown"}
     if any(s.identified_role not in allowed for s in package.speakers):
         raise AppError("Pass 1 returned a role outside the configured conversation roles")
-    if duration_seconds is not None and any(
-        s.end_seconds is not None and s.end_seconds > duration_seconds for s in package.segments
-    ):
-        raise AppError("Pass 1 timestamps exceed the recording duration")
     return package
 
 

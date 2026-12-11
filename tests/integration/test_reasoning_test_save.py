@@ -5,6 +5,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import func, select, text
 
+from backend.app.ai.orchestration.corrections import combined_metrics
 from backend.app.ai.orchestration.pipeline import Pipeline
 from backend.app.models.entities import (
     AIUsage,
@@ -36,14 +37,20 @@ def generated_test(db, pg_engine, config, wav_bytes, evidence, business_analysis
 
         def complete(self, *args):
             output, metrics = super().complete(*args)
-            if corrected and len(self.calls) == 1:
-                output.evaluations = []
             return output, metrics
 
     replay_client = ReplayClient(evidence, business_analysis)
     result = reasoning_tests.run_test(context, "test/reasoning", replay_client)
     assert result["status"] == "passed"
-    assert replay_client.calls == ["pass2"] * (2 if corrected else 1)
+    assert replay_client.calls == ["pass2"]
+    if corrected:
+        # Preserve support for saving previews generated before automatic
+        # correction requests were removed, without making another model call.
+        failed = deepcopy(result["attempts"][0])
+        failed.update(status="validation_failed", error="Historical validation error")
+        failed["output"]["evaluations"] = []
+        result["attempts"].insert(0, failed)
+        result["metrics"] = combined_metrics(result["attempts"])
     return result
 
 
