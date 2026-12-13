@@ -3,6 +3,7 @@
 import re
 import unicodedata
 from decimal import Decimal
+from uuid import UUID
 
 from backend.app.core.errors import AppError
 from backend.app.schemas.business_analysis import BusinessAnalysisResponse
@@ -39,6 +40,43 @@ def pack_key(value):
     elif unit.startswith("l"):
         amount, unit = amount * 1000, "ml"
     return str(amount.normalize()) + unit
+
+
+def repair_truncated_scheme_id(scheme, catalogue):
+    """Repair only small UUID deletions corroborated by exact catalogue facts."""
+    supplied = scheme.catalogue_scheme_id
+    if supplied is None or supplied in catalogue:
+        return
+    # Never reinterpret a valid but unknown ID or match an uncatalogued offer.
+    if not re.fullmatch(r"[0-9a-fA-F]+(?:-[0-9a-fA-F]+){4}", supplied):
+        return
+    try:
+        UUID(supplied)
+    except ValueError:
+        pass
+    else:
+        return
+    name = normalized(scheme.scheme_name)
+    matches = [row for row in catalogue.values() if name and normalized(row.get("name")) == name]
+    if len(matches) != 1:
+        return
+    candidate = matches[0]
+    terms = normalized(candidate.get("terms"))
+    if not terms or normalized(scheme.approved_terms) != terms:
+        return
+    target = str(candidate["id"])
+    try:
+        if str(UUID(target)) != target.lower():
+            return
+    except ValueError:
+        return
+    if not 1 <= len(target) - len(supplied) <= 2:
+        return
+    for short, full in zip(supplied.lower().split("-"), target.lower().split("-"), strict=True):
+        remaining = iter(full)
+        if not all(char in remaining for char in short):
+            return
+    scheme.catalogue_scheme_id = target
 
 
 def validate_business(result, config, knowledge):
@@ -92,7 +130,12 @@ def validate_business(result, config, knowledge):
         if (row.finding_type == "recommendation") != (row.status == "recommended"):
             raise AppError("Recommended opportunities cannot be reported as observed sales attempts")
     for scheme in result.schemes:
-        references([scheme.catalogue_scheme_id], catalogue_schemes, "catalogue scheme")
+        repair_truncated_scheme_id(scheme, catalogue_schemes)
+        if scheme.catalogue_scheme_id is not None and scheme.catalogue_scheme_id not in catalogue_schemes:
+            raise AppError(
+                f"Analysis references an unknown catalogue scheme: {scheme.scheme_name} "
+                f"({scheme.scheme_id}, catalogue_scheme_id={scheme.catalogue_scheme_id})"
+            )
         approved = catalogue_schemes.get(scheme.catalogue_scheme_id, {}).get("terms")
         if not approved and scheme.accuracy != "not_assessable":
             raise AppError("Scheme accuracy cannot be assessed without approved catalogue terms")

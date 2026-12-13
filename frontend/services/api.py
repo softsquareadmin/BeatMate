@@ -172,6 +172,12 @@ def _route_get(path, params, binary):
 # ── POST routing ──────────────────────────────────────────────────────────────
 
 def _route_post(path, json, data, files, headers):
+    if path == "/platform/reasoning-test/revalidate":
+        from backend.app.services.reasoning_tests import load_input, revalidate_result
+
+        with _db() as db:
+            context = load_input(db, json.get("session_id", ""), json.get("source_run_id"))
+        return revalidate_result(json, context)
     if path == "/platform/reasoning-test/save":
         from backend.app.services.reasoning_tests import save_result
 

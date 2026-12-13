@@ -14,6 +14,8 @@ from dotenv import dotenv_values
 from backend.app.core.errors import AppError
 from backend.app.core.settings import ROOT, get_settings
 from backend.app.integrations.litellm.catalog import PROVIDERS, ProviderCatalog, model_metadata
+from backend.app.integrations.litellm.failure_details import rate_limit_details, rate_limit_guidance
+from backend.app.integrations.litellm.response_schema import response_json_schema
 
 
 class LLMError(AppError):
@@ -209,7 +211,7 @@ class LLMClient:
                     "json_schema": {
                         "name": schema.__name__,
                         "strict": True,
-                        "schema": schema.model_json_schema(),
+                        "schema": response_json_schema(schema, options["model"]),
                     },
                 },
                 max_tokens=max_tokens,
@@ -222,14 +224,27 @@ class LLMClient:
                 "Timeout",
                 "APIConnectionError",
             }
+            details = rate_limit_details(error) if status == 429 else {}
+            if status == 429:
+                guidance = rate_limit_guidance(options["model"], details)
+            elif status in {401, 403}:
+                guidance = "Check the provider API key, model access and account permissions."
+            elif status == 402:
+                guidance = "Check the provider account's credits and billing before testing again."
+            elif transient:
+                guidance = "The provider is temporarily unavailable. Retry manually after service recovers."
+            else:
+                guidance = "Check provider credentials, model access and audio/schema compatibility."
             failure = LLMError(
-                f"LiteLLM SDK inference failed ({type(error).__name__}{', HTTP ' + str(status) if status else ''}). Check provider credentials, model access and audio/schema compatibility.",
+                f"LiteLLM SDK inference failed for {options['model']} "
+                f"({type(error).__name__}{', HTTP ' + str(status) if status else ''}). {guidance}",
                 transient,
                 status,
             )
             failure.metrics = {"details": {
                 "request_model": options["model"],
                 "http_status": status,
+                **details,
                 **({"reasoning_effort": effort} if effort is not None else {}),
             }}
             raise failure from error

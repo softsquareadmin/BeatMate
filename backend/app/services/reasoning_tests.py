@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from pydantic import ValidationError
 from sqlalchemy import select, text
 
 from backend.app.ai.orchestration.corrections import combined_metrics, validate_response
@@ -15,6 +16,7 @@ from backend.app.ai.validation.business import validate_business
 from backend.app.core.analysis_policy import analysis_policy
 from backend.app.core.errors import AppError
 from backend.app.integrations.litellm.client import LLMError, llm
+from backend.app.integrations.litellm.response_schema import response_json_schema
 from backend.app.integrations.supabase.storage import Storage
 from backend.app.models.entities import (
     AIUsage,
@@ -86,7 +88,8 @@ def run_test(context, model_alias, client=None, reasoning_effort=None):
     messages = business_analysis.messages(
         config.model_dump(mode="json"), package.model_dump(mode="json"), context["knowledge"], context["metadata"]
     )
-    request_size = len(json.dumps({"messages": messages, "schema": BusinessAnalysisResponse.model_json_schema()}).encode())
+    output_schema = response_json_schema(BusinessAnalysisResponse, model.get("model", model_alias))
+    request_size = len(json.dumps({"messages": messages, "schema": output_schema}).encode())
     if request_size > model["capabilities"]["max_input_tokens"] * 2:
         raise AppError("Evidence exceeds this model's context budget. Choose a larger-context model.")
     result = {
@@ -98,7 +101,7 @@ def run_test(context, model_alias, client=None, reasoning_effort=None):
         "model_alias": model_alias,
         "reasoning_effort": reasoning_effort,
         "prompt_version": business_analysis.PROMPT_VERSION,
-        "request": {"messages": copy.deepcopy(messages), "schema": BusinessAnalysisResponse.model_json_schema(),
+        "request": {"messages": copy.deepcopy(messages), "schema": output_schema,
                     "max_output_tokens": model["max_output_tokens"],
                     "reasoning_effort": reasoning_effort or model.get("default_reasoning_effort")},
         "status": "failed",
@@ -126,6 +129,7 @@ def run_test(context, model_alias, client=None, reasoning_effort=None):
             }
         else:
             result["report"] = preview_report(context, validated)
+            result["reference_repairs"] = _reference_repairs(attempt["output"], validated)
             attempt["status"] = "passed"
     except LLMError as error:
         attempt["error"] = error.message
@@ -137,6 +141,40 @@ def run_test(context, model_alias, client=None, reasoning_effort=None):
     result["metrics"] = combined_metrics(result["attempts"])
     result["elapsed_seconds"] = round(time.monotonic() - started, 2)
     return result
+
+
+def _reference_repairs(raw, validated):
+    original = {row["scheme_id"]: row.get("catalogue_scheme_id") for row in raw.get("schemes", [])}
+    return [
+        {"scheme_id": row.scheme_id, "supplied_id": original[row.scheme_id],
+         "catalogue_scheme_id": row.catalogue_scheme_id}
+        for row in validated.schemes
+        if original[row.scheme_id] != row.catalogue_scheme_id
+    ]
+
+
+def revalidate_result(result, context):
+    """Recheck a temporary response locally; retain raw output and all provider usage."""
+    if result.get("status") != "validation_failed" or not result.get("output"):
+        raise AppError("Only a retained response that failed validation can be revalidated.")
+    if any(result.get(key) != context[key] for key in ("session_id", "source_run_id", "evidence_id")):
+        raise AppError("The saved evidence changed. Load the conversation again before testing.", 409)
+    updated = copy.deepcopy(result)
+    updated["context"] = copy.deepcopy(context)
+    config = Configuration.model_validate(context["config"], context={"backend_policy": context["policy"]})
+    try:
+        validated = validate_response(
+            BusinessAnalysisResponse.model_validate(updated["output"]), config, context["knowledge"],
+        )
+    except (AppError, ValidationError) as error:
+        updated.update(status="validation_failed", error=str(error))
+        updated.pop("report", None)
+        updated.pop("reference_repairs", None)
+    else:
+        updated.update(status="passed", error=None, report=preview_report(context, validated))
+        updated["reference_repairs"] = _reference_repairs(updated["output"], validated)
+    updated["revalidation"] = {"status": updated["status"], "error": updated["error"], "additional_ai_calls": 0}
+    return updated
 
 
 def preview_report(context, output):
@@ -219,6 +257,10 @@ def save_result(db, result, storage_factory=Storage):
         settings["reasoning_effort"] = result["reasoning_effort"]
     provenance = {"source_session_id": str(source.id), "source_run_id": str(source_run.id),
                   "source_evidence_id": str(original_evidence.id), "test_id": str(test_id)}
+    if result.get("revalidation"):
+        provenance["revalidation"] = copy.deepcopy(result["revalidation"])
+    if result.get("reference_repairs"):
+        provenance["reference_repairs"] = copy.deepcopy(result["reference_repairs"])
     db.add(AnalysisRun(
         id=run_id, session_id=new_id, configuration_id=source_run.configuration_id,
         configuration_version=context["configuration_version"], config_snapshot=copy.deepcopy(context["config"]),

@@ -4,6 +4,25 @@
 .bm-brand .bm-profile small{font-size:12px;font-weight:400}
 
 /* V4 report: native widgets and escaped, responsive presentation primitives. */
+.bm-report-highlight{border:1px solid #E2E8F2;border-left:3px solid #8BA0C0;border-radius:10px;padding:15px 16px;background:#FBFCFE;overflow-wrap:anywhere}
+.bm-report-highlight.green{border-left-color:#32966A;background:#F7FCF9}.bm-report-highlight.amber{border-left-color:#C79235;background:#FFFCF5}.bm-report-highlight.red{border-left-color:#CB6464;background:#FFFAFA}
+.bm-report-highlight strong{display:block;color:var(--navy);font-size:14px;line-height:1.5;margin:4px 0}
+.bm-report-highlight p{font-size:13px!important;color:#3A4963;line-height:1.55;margin:8px 0 0}
+.bm-report-highlight small{display:block;font-size:11px;line-height:1.5;color:var(--muted);margin-top:8px}
+.bm-report-highlight .bm-report-highlight-products{margin-top:2px}
+.bm-report-highlight-tag{display:inline-block;font-size:10px;font-weight:600;color:#626F85;background:#EEF2F7;border-radius:4px;padding:3px 7px;margin-bottom:4px}
+.green .bm-report-highlight-tag{color:#216B43;background:#E0F3E8}.amber .bm-report-highlight-tag{color:#885A16;background:#FAEBCD}.red .bm-report-highlight-tag{color:#9A3C48;background:#FCE6E8}
+.bm-report-highlight.feedback{border-left-color:#98A7BE;background:#F8FAFD}.bm-report-highlight.trigger{border-left-color:#4B7EC0}
+.bm-report-highlight.trigger strong:before{content:"↗";color:#4676B8;margin-right:9px}
+.bm-report-highlight-action b{font-weight:600;color:var(--navy)}
+.bm-report-commercial-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.bm-report-commercial-figures>div{background:#F0F3F9;border-radius:7px;padding:10px}
+.bm-report-commercial-figures span{font-size:11px;color:var(--muted)}.bm-report-commercial-figures b{display:block;font-size:14px;color:var(--navy);margin-top:5px}
+[class*="st-key-report_alert_"]{position:relative;gap:0!important}
+[class*="st-key-report_alert_"] .bm-report-highlight>strong{padding-right:35px}
+[class*="st-key-report_alert_"]>[data-testid="stElementContainer"]:has(>[data-testid="stButton"]){position:absolute!important;top:11px;right:10px;width:32px!important;z-index:1}
+[class*="st-key-report_alert_"] [data-testid="stButton"] button{width:32px;height:32px;min-height:32px;padding:0;border:0;background:transparent;color:var(--blue)}
+@media(max-width:500px){.bm-report-commercial-figures{grid-template-columns:minmax(0,1fr)}}
 [class*="st-key-report_view_"]{gap:16px!important}
 [class*="st-key-report_view_"] [data-testid="stHorizontalBlock"]{gap:16px}
 [data-testid="stVerticalBlockBorderWrapper"]:has(> .stVerticalBlock[class*="st-key-card_report_"]){padding:20px!important;border-radius:14px!important;box-shadow:0 1px 2px #0b254508}

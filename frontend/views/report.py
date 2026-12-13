@@ -5,6 +5,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from backend.app.services.report_highlights import enrich_report_sections
 from frontend.components.report_design import (
     bullet,
     card,
@@ -15,6 +16,12 @@ from frontend.components.report_design import (
     pill,
     table,
     text,
+)
+from frontend.components.report_insights import (
+    competitive_intelligence,
+    next_visit_plan,
+    retailer_intelligence,
+    sales_opportunities,
 )
 from frontend.services import api
 from frontend.views.legacy_report import render_legacy_report
@@ -116,6 +123,7 @@ def _products(p, key, nested=False):
     controls_css = Path(__file__).resolve().parents[1] / "styles" / "order_controls.css"
     st.markdown("<style>" + controls_css.read_text(encoding="utf-8") + "</style>", unsafe_allow_html=True)
     data = p["products_and_orders"]
+    sales_opportunities(data.get("opportunity_highlights", []), key)
     accepted = [row for row in data["product_matrix"] if row["outcome"] == "accepted"]
     open_order = False
 
@@ -163,8 +171,6 @@ def _products(p, key, nested=False):
             )
         else:
             empty("No matching product records available.")
-    with card("Upselling & cross-selling", key + "opportunities"):
-        _opportunities(data["sales_opportunities"], key + "opportunities", "No sales attempts identified.")
     if nested:
         if open_order:
             st.session_state[key + "order_preview"] = True
@@ -205,29 +211,7 @@ def _schemes(p, key):
 
 
 def _retailer(p, key):
-    data = p["retailer"]
-    with card("What influences this retailer?", key + "drivers"):
-        expandable_list(
-            data["purchase_drivers"],
-            key + "drivers",
-            lambda row: insight(row["title"], row["description"], row["finding_type"].replace("_", " ")),
-            "No purchase drivers established.",
-        )
-    left, right = st.columns(2)
-    with left, card("Retailer concerns", key + "retailer_concerns"):
-        expandable_list(
-            data["concerns"],
-            key + "retailer_concerns",
-            lambda row: insight(row["title"], row["description"], row["finding_type"].replace("_", " ")),
-            "No additional retailer concerns identified.",
-        )
-    with right, card("Brand switching conditions", key + "switching"):
-        expandable_list(
-            data["switching_conditions"],
-            key + "switching",
-            lambda row: insight(row["title"], row["description"], row["finding_type"].replace("_", " ")),
-            "No switching conditions established.",
-        )
+    retailer_intelligence(p["retailer"], key)
 
 
 def _competitor_details(row):
@@ -334,12 +318,13 @@ def _competitors(p, key, nested):
             p["products_and_orders"]["product_matrix"], data["competitor_records"],
             data["competitive_objections"], data["comparable_prices"],
         )
+    alert = competitive_intelligence(data, key)
 
     with card(
         "Competitor & market intelligence", key + "market",
         "Select a product to view competitor information, full objections and responses",
     ):
-        return _select_detail(
+        pending = _select_detail(
             rows,
             [
                 {
@@ -356,10 +341,27 @@ def _competitors(p, key, nested):
             _market_details,
             _market_modal,
         )
+    if alert:
+        competitor_ids = set(alert["competitor_ids"])
+        detail = {
+            "product_label": alert["product_label"],
+            "competitor_records": [row for row in data["competitor_records"] if row["competitor_id"] in competitor_ids],
+            "competitive_objections": [row for row in data["competitive_objections"] if row.get("competitor_id") in competitor_ids or row in alert["objections"]],
+            "comparable_prices": [row for row in data["comparable_prices"] if row["competitor_id"] in competitor_ids],
+        }
+        if nested:
+            st.session_state[key + "alert_selection"] = detail
+        else:
+            pending = _market_modal, detail
+    if nested and st.session_state.get(key + "alert_selection"):
+        with st.expander("Selected competitive alert", expanded=True):
+            _market_details(st.session_state[key + "alert_selection"])
+    return pending
 
 
 def _performance(p, key):
     data, coverage = p["performance"], p["performance"]["coverage"]
+    next_visit_plan(data.get("next_visit_priorities", []), key)
     left, right = st.columns([1.5, 1])
     with left, card("Overall effectiveness", key + "effectiveness"):
         score = data["overall_score"]
@@ -477,6 +479,7 @@ def render_report(session_id, run_id, compact=False, report_only=False, payload=
         )
         render_legacy_report(report, session_id, run_id, report_only=report_only)
         return
+    p = enrich_report_sections(p, report.get("analysis", {}))
     key = "report:" + run_id + ":"
     metadata, metrics = p["metadata"], p["metrics"]
     with st.container(key="report_view_" + run_id):

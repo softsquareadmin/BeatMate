@@ -87,8 +87,26 @@ def render():
                            "reasoning-tests.json", "application/json")
         for index, result in enumerate(history):
             with st.expander(f"{result['model_alias']} · {result['status']} · Test {len(history) - index}", expanded=index == 0):
+                if result["status"] == "validation_failed" and result.get("output"):
+                    if st.button("Revalidate response (no AI call)", key=f"revalidate_model_test:{result.get('test_id', index)}"):
+                        try:
+                            with st.spinner("Checking the existing response…"):
+                                history[index] = api.post("/platform/reasoning-test/revalidate", json=result)
+                            st.rerun()
+                        except api.APIError as error:
+                            st.error(str(error))
                 if result["error"]:
                     st.error(result["error"])
+                    if result.get("metrics", {}).get("details", {}).get("http_status") == 429:
+                        st.info(
+                            "HTTP 429: the provider rejected this request because of rate limits or quota. "
+                            "Check the provider project's limits and usage before running another test. "
+                            "Model Test runs Pass 2 only, and no automatic retry was made."
+                        )
+                if result.get("revalidation", {}).get("status") == "passed":
+                    st.success("Existing response passed revalidation. No AI call was made; original usage is preserved.")
+                if result.get("reference_repairs"):
+                    st.info("Repaired a truncated catalogue scheme ID using its unique name and approved terms in the original snapshot.")
                 attempts = result.get("attempts", [])
                 if len(attempts) > 1:
                     with st.expander("Validation correction attempts"):

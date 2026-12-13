@@ -13,10 +13,11 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
 from backend.app.services.business_report import label
+from backend.app.services.report_highlights import enrich_report_sections
 
 
 def business_pdf(report):
-    p = report["presentation"]
+    p = enrich_report_sections(report["presentation"], report.get("analysis", {}))
     metadata, metrics = p["metadata"], p["metrics"]
     stream, story = io.BytesIO(), []
     styles = getSampleStyleSheet()
@@ -99,6 +100,23 @@ def business_pdf(report):
                 if row.get(field):
                     write(row[field], "Heading3" if field == "title" else "BodyText")
 
+    def highlights(items, product_headings=False):
+        for row in items:
+            write(row["product_label"] if product_headings else row["title"], "Heading3")
+            if product_headings:
+                write(row["classification"])
+            elif row.get("product_ids"):
+                write("Associated products: " + row["product_label"])
+            write(row["description"])
+            for quantity in row.get("quantities", []):
+                write("Recorded commitment: " + quantity)
+            if row.get("next_action") and row["next_action"] != row["description"]:
+                write("Recommended action: " + row["next_action"])
+            if row.get("business_implication"):
+                write("Business implication: " + row["business_implication"])
+            if row.get("source"):
+                write(row["source"], "Italic")
+
     write("BeatMate · Store Visit Intelligence", "Title")
     write(metadata["store"], "Heading1")
     table(
@@ -142,6 +160,9 @@ def business_pdf(report):
                 )
         elif tab["id"] == "products":
             data = p["products_and_orders"]
+            if data["opportunity_highlights"]:
+                write("Sales Opportunities Identified", "Heading3")
+                highlights(data["opportunity_highlights"], product_headings=True)
             table(
                 ["Product / Pack", "Outcome", "Quantity", "Purchase driver / Reason"],
                 [
@@ -155,11 +176,6 @@ def business_pdf(report):
                 ],
                 [110, 75, 100, 210],
             )
-            for title, group in (
-                ("Upselling & cross-selling", "sales_opportunities"),
-            ):
-                write(title, "Heading3")
-                records(data[group], ("product_label", "type_label", "status_label", "description"))
         elif tab["id"] == "schemes":
             write("Scheme communication", "Heading3")
             table(
@@ -181,16 +197,26 @@ def business_pdf(report):
             )
         elif tab["id"] == "retailer":
             for title, group in (
-                ("Primary purchase drivers", "purchase_drivers"),
-                ("Retailer concerns", "concerns"),
-                ("Brand switching conditions", "switching_conditions"),
+                ("What Will Make This Retailer Buy?", "buying_triggers"),
+                ("Voice of the Retailer", "voice_of_retailer"),
             ):
                 write(title, "Heading3")
-                records(p["retailer"][group], ("title", "description", "finding_type"))
+                highlights(p["retailer"][group][:3])
         elif tab["id"] == "competition":
             from backend.app.services.business_report import competitive_market_rows
 
             data = p["competitors"]
+            if data["intelligence_alerts"]:
+                write("Competitive Intelligence Alerts", "Heading3")
+                highlights(data["intelligence_alerts"][:3])
+                for alert in data["intelligence_alerts"][:3]:
+                    for figure in alert["figures"]:
+                        write(f"{figure['owner']} · {figure['product_label']}: "
+                              f"{figure.get('currency') or 'Currency not recorded'} {figure['reported_price']:g} / "
+                              f"{figure.get('pricing_unit') or 'Unit not recorded'} "
+                              f"({label(figure.get('price_type'))}; conversation-reported).")
+                    for observation in alert.get("commercial_observations", []):
+                        write(f"{observation['title']}: {observation['value']} · {observation['product_label']} (conversation-reported).")
             rows = data.get("market_rows")
             if rows is None:
                 rows = competitive_market_rows(
@@ -224,6 +250,24 @@ def business_pdf(report):
                 "Commercial information is conversation-reported. Suggested responses are AI recommendations."
             )
         elif tab["id"] == "performance":
+            write("Next Visit Plan", "Heading3")
+            priorities = p["performance"].get("next_visit_priorities", [])[:3]
+            if not priorities:
+                write("This call has no recorded follow-up actions or specific recommendations for the next visit.")
+            for index, row in enumerate(priorities, 1):
+                write(f"{index}. {row['title']}", "Heading3")
+                write(row["category"])
+                if row["product_label"]:
+                    write("Associated products: " + row["product_label"])
+                write(row["description"])
+                if row.get("context"):
+                    write("From this call: " + row["context"])
+                details = [row["source"]]
+                if row.get("owner"):
+                    details.append("Owner: " + row["owner"])
+                if row.get("due_date"):
+                    details.append("Recorded due date: " + str(row["due_date"]))
+                write(" · ".join(details))
             write(
                 f"{metrics['assessed_criteria']} of {metrics['total_criteria']} criteria assessed · {metrics['assessed_weight']:g}% weight coverage"
             )

@@ -12,6 +12,7 @@ from backend.app.ai.validation.results import validate_evidence
 from backend.app.core.analysis_policy import analysis_policy
 from backend.app.core.errors import AppError, LeaseLost
 from backend.app.integrations.litellm.client import LLMError, llm
+from backend.app.integrations.litellm.response_schema import response_json_schema
 from backend.app.integrations.supabase.storage import Storage
 from backend.app.models.entities import (
     AIUsage,
@@ -68,7 +69,7 @@ class Pipeline:
                 **(run.prompt_snapshot or {}),
                 stage: {
                     "messages": sanitized,
-                    "schema": schema.model_json_schema(),
+                    "schema": response_json_schema(schema, model.get("model", "")),
                     "max_output_tokens": model["max_output_tokens"],
                     "reasoning_effort": model.get("reasoning_effort") or model.get("default_reasoning_effort"),
                 },
@@ -236,7 +237,8 @@ class Pipeline:
         )
         self.save_prompt("pass2", messages, BusinessAnalysisResponse, model, audio)
         # A deliberately conservative bound catches large inputs without silent transcript truncation.
-        request_size = len(json.dumps({"messages": messages, "schema": BusinessAnalysisResponse.model_json_schema()}).encode())
+        output_schema = response_json_schema(BusinessAnalysisResponse, model.get("model", alias))
+        request_size = len(json.dumps({"messages": messages, "schema": output_schema}).encode())
         if request_size > model["capabilities"]["max_input_tokens"] * 2:
             raise AppError(
                 "Evidence exceeds the selected reasoning model's context budget. Choose a larger-context deployment."

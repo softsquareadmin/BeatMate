@@ -199,3 +199,171 @@ def test_invalid_session_id_is_rejected():
 def test_invalid_test_cannot_be_saved(status):
     with pytest.raises(AppError, match="passed validation"):
         reasoning_tests.save_result(None, {"status": status})
+
+
+def test_new_test_repairs_truncated_reference_with_one_call(replay, business_analysis):
+    from tests.unit.test_scheme_reference_repair import CATALOGUE_ID, TRUNCATED_ID
+
+    scheme = business_analysis.schemes[0]
+    scheme.catalogue_scheme_id = TRUNCATED_ID
+    scheme.approved_terms = "Approved offer terms"
+    replay["knowledge"]["schemes"] = [{
+        "id": CATALOGUE_ID, "name": scheme.scheme_name, "terms": scheme.approved_terms,
+    }]
+    client = ReasoningOnlyClient(business_analysis)
+    result = reasoning_tests.run_test(replay, "test/reasoning", client)
+    assert result["status"] == "passed"
+    assert result["output"]["schemes"][0]["catalogue_scheme_id"] == TRUNCATED_ID
+    assert result["report"]["analysis"]["schemes"][0]["catalogue_scheme_id"] == CATALOGUE_ID
+    assert result["reference_repairs"] == [{
+        "scheme_id": scheme.scheme_id, "supplied_id": TRUNCATED_ID, "catalogue_scheme_id": CATALOGUE_ID,
+    }]
+    assert len(client.calls) == len(result["attempts"]) == 1
+
+
+def test_revalidation_recovers_old_response_without_provider_access_or_changed_usage(
+    monkeypatch, replay, business_analysis,
+):
+    import copy
+
+    from tests.unit.test_scheme_reference_repair import CATALOGUE_ID, TRUNCATED_ID
+
+    scheme = business_analysis.schemes[0]
+    scheme.catalogue_scheme_id = TRUNCATED_ID
+    scheme.approved_terms = "Approved offer terms"
+    replay["knowledge"]["schemes"] = [{
+        "id": CATALOGUE_ID, "name": scheme.scheme_name, "terms": scheme.approved_terms,
+    }]
+    result = {
+        **{key: replay[key] for key in ("session_id", "source_run_id", "evidence_id")},
+        "context": copy.deepcopy(replay), "status": "validation_failed", "error": "Unknown catalogue scheme",
+        "output": business_analysis.model_dump(mode="json"), "test_id": str(uuid4()),
+        "metrics": {"cost": 0.248256, "input_tokens": 17674, "output_tokens": 29566,
+                    "details": {"validation_failure": True}}, "elapsed_seconds": 117.83,
+        "attempts": [{"status": "validation_failed", "error": "Unknown catalogue scheme"}],
+    }
+    original = copy.deepcopy(result)
+
+    class NoProviderAccess:
+        def __getattr__(self, key):
+            raise AssertionError("Revalidation must not access the model client")
+
+    monkeypatch.setattr(reasoning_tests, "llm", NoProviderAccess())
+    recovered = reasoning_tests.revalidate_result(result, replay)
+    assert recovered["status"] == "passed" and recovered["error"] is None
+    assert recovered["report"]["analysis"]["schemes"][0]["catalogue_scheme_id"] == CATALOGUE_ID
+    assert recovered["revalidation"] == {"status": "passed", "error": None, "additional_ai_calls": 0}
+    assert recovered["reference_repairs"][0]["catalogue_scheme_id"] == CATALOGUE_ID
+    for key in ("output", "metrics", "attempts", "elapsed_seconds", "test_id"):
+        assert recovered[key] == original[key]
+    assert result == original
+
+
+def test_revalidation_route_reloads_original_snapshot_and_still_rejects_invalid_output(
+    monkeypatch, replay, business_analysis,
+):
+    business_analysis.evaluations = []
+    result = {
+        **{key: replay[key] for key in ("session_id", "source_run_id", "evidence_id")},
+        "status": "validation_failed", "output": business_analysis.model_dump(mode="json"),
+        "metrics": {"cost": 0.01}, "context": {"knowledge": "Untrusted modified snapshot"},
+    }
+
+    @contextmanager
+    def connection():
+        yield object()
+
+    monkeypatch.setattr(api, "_db", connection)
+    loaded = []
+
+    def load(db, session_id, source_run_id):
+        loaded.append((session_id, source_run_id))
+        return replay
+
+    monkeypatch.setattr(reasoning_tests, "load_input", load)
+    recovered = api.post("/platform/reasoning-test/revalidate", json=result)
+    assert loaded == [(replay["session_id"], replay["source_run_id"])]
+    assert recovered["context"] == replay
+    assert recovered["status"] == "validation_failed"
+    assert "every configured criterion" in recovered["error"]
+    assert "report" not in recovered
+    assert recovered["metrics"] == result["metrics"]
+    with pytest.raises(AppError, match="evidence changed"):
+        api.post("/platform/reasoning-test/revalidate", json={**result, "evidence_id": str(uuid4())})
+
+
+@pytest.mark.parametrize("status,output", [("passed", {}), ("failed", {}), ("validation_failed", None)])
+def test_revalidation_requires_a_failed_retained_response(status, output):
+    with pytest.raises(AppError, match="failed validation"):
+        reasoning_tests.revalidate_result({"status": status, "output": output}, {})
+
+
+def test_explicit_save_persists_repaired_reference_and_original_paid_usage(monkeypatch, replay, business_analysis):
+    from backend.app.models.entities import AIUsage, AnalysisResult, AnalysisRun, utcnow
+    from tests.unit.test_scheme_reference_repair import CATALOGUE_ID, TRUNCATED_ID
+
+    scheme = business_analysis.schemes[0]
+    scheme.catalogue_scheme_id, scheme.approved_terms = TRUNCATED_ID, "Approved offer terms"
+    replay["knowledge"]["schemes"] = [{
+        "id": CATALOGUE_ID, "name": scheme.scheme_name, "terms": scheme.approved_terms,
+    }]
+    generated = reasoning_tests.run_test(replay, "test/reasoning", ReasoningOnlyClient(business_analysis))
+    # Simulate the retained paid attempt produced by the old validator.
+    generated.update(status="validation_failed", error="Unknown catalogue scheme")
+    generated["attempts"][0].update(status="validation_failed", error=generated["error"])
+    result = reasoning_tests.revalidate_result(generated, replay)
+    source = SimpleNamespace(
+        id=uuid4(), organization_id=uuid4(), is_demo=False, salesperson="Rep", store="Shop", address="",
+        language="English", conversation_type="Retail", territory="", recording_date=utcnow(),
+        consent=True, consent_recorded_at=None,
+    )
+    source_run = SimpleNamespace(id=uuid4(), configuration_id=uuid4())
+    evidence = SimpleNamespace(id=uuid4(), input_snapshot={}, model_alias="saved-audio",
+                               provider_model="saved-audio", prompt_version="original")
+    audio = SimpleNamespace(original_filename="test.wav", bucket="test", object_path="original.wav",
+                            size_bytes=4, mime_type="audio/wav", duration_seconds=1, checksum="test")
+    scalar_rows = iter([None, evidence, source_run, audio])
+    added, committed = [], []
+    db = SimpleNamespace(
+        scalar=lambda query: next(scalar_rows), execute=lambda *args: None, add=added.append,
+        flush=lambda: None, commit=lambda: committed.append(True),
+    )
+    monkeypatch.setattr(reasoning_tests, "owned", lambda *args, **kwargs: source)
+
+    class Storage:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def download(self, *args):
+            return b"test"
+
+        def upload(self, *args):
+            pass
+
+    reasoning_tests.save_result(db, result, Storage)
+    assert committed == [True]
+    saved = next(row for row in added if isinstance(row, AnalysisResult))
+    assert saved.response["schemes"][0]["catalogue_scheme_id"] == CATALOGUE_ID
+    assert result["output"]["schemes"][0]["catalogue_scheme_id"] == TRUNCATED_ID
+    usage = [row for row in added if isinstance(row, AIUsage)]
+    assert len(usage) == 1
+    assert usage[0].cost == generated["metrics"]["cost"]
+    assert usage[0].retry_count == 0 and usage[0].status == "failed"
+    run = next(row for row in added if isinstance(row, AnalysisRun))
+    assert run.supplementary_data["model_test"]["reference_repairs"] == result["reference_repairs"]
+    assert run.supplementary_data["model_test"]["revalidation"]["additional_ai_calls"] == 0
+
+
+def test_model_test_snapshot_matches_openai_strict_outgoing_schema(replay, business_analysis):
+    class Client(ReasoningOnlyClient):
+        def require_model(self, alias, stage):
+            return {**super().require_model(alias, stage), "model": "openai/gpt-6.1-sol"}
+
+    result = reasoning_tests.run_test(replay, "beatmate-reasoning", Client(business_analysis))
+    assert result["status"] == "passed"
+    schema = result["request"]["schema"]["$defs"]["CompetitiveObjection"]
+    assert "objection_label" in schema["required"]
+    assert "default" not in schema["properties"]["objection_label"]

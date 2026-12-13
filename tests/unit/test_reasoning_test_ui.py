@@ -149,3 +149,83 @@ def test_formatted_preview_and_save_are_explicit_and_survive_reruns(monkeypatch,
     assert not any(b.label == "Save session" for b in app.button)
     assert len(calls) == 1
     assert len(client.calls) == 1  # Preview/save/rerun cannot trigger more inference.
+
+
+def test_revalidate_existing_failure_shows_preview_and_save_without_another_test(
+    monkeypatch, config, evidence, business_analysis,
+):
+    from backend.app.core.analysis_policy import analysis_policy
+    from backend.app.services.reasoning_tests import revalidate_result, run_test
+    from tests.unit.test_reasoning_tests import ReasoningOnlyClient
+    from tests.unit.test_scheme_reference_repair import CATALOGUE_ID, TRUNCATED_ID
+
+    scheme = business_analysis.schemes[0]
+    scheme.catalogue_scheme_id = CATALOGUE_ID
+    scheme.approved_terms = "Approved offer terms"
+    context = {
+        "session_id": "saved-session", "source_run_id": "saved-run", "evidence_id": "saved-evidence",
+        "config": config.model_dump(mode="json"), "policy": analysis_policy(), "metadata": {},
+        "knowledge": {"schemes": [{"id": CATALOGUE_ID, "name": scheme.scheme_name, "terms": scheme.approved_terms}]},
+        "package": evidence.model_dump(mode="json"),
+    }
+    client = ReasoningOnlyClient(business_analysis)
+    result = run_test(context, "test/reasoning", client)
+    result.update(status="validation_failed", error="Analysis references an unknown catalogue scheme")
+    result.pop("report")
+    result["output"]["schemes"][0]["catalogue_scheme_id"] = TRUNCATED_ID
+    result["attempts"][0].update(status="validation_failed", error=result["error"])
+    original = copy.deepcopy(result)
+    calls = []
+
+    def post(path, json):
+        assert path == "/platform/reasoning-test/revalidate"
+        calls.append(path)
+        return revalidate_result(json, context)
+
+    monkeypatch.setattr(api, "post", post)
+    app = AppTest.from_string("from frontend.views.reasoning_test import render\nrender()", default_timeout=10)
+    app.session_state["role"] = "admin"
+    app.session_state["reasoning_test_results"] = [result]
+    app.run()
+    assert not app.exception
+    assert not calls
+    assert not any(b.label == "Save session" for b in app.button)
+    next(b for b in app.button if b.label == "Revalidate response (no AI call)").click().run()
+    assert not app.exception
+    assert not app.error
+    assert any("No AI call was made" in s.value for s in app.success)
+    assert any("truncated catalogue scheme ID" in i.value for i in app.info)
+    assert any(b.label == "Save session" for b in app.button)
+    assert any("Store Visit Intelligence" in m.value for m in app.markdown)
+    recovered = app.session_state["reasoning_test_results"][0]
+    assert recovered["status"] == "passed"
+    assert recovered["metrics"] == original["metrics"]
+    assert recovered["attempts"] == original["attempts"]
+    assert recovered["output"] == original["output"]
+    app.run()
+    assert not app.exception
+    assert calls == ["/platform/reasoning-test/revalidate"]
+    assert len(client.calls) == 1
+
+
+def test_retained_429_explains_provider_limits_without_offering_revalidation_or_calling_provider(monkeypatch):
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Displaying a failed request must not call a provider or database")
+
+    monkeypatch.setattr(api, "get", unexpected)
+    monkeypatch.setattr(api, "post", unexpected)
+    result = {
+        "test_id": "failed-rate-limit", "model_alias": "beatmate-reasoning", "session_id": "saved-session",
+        "status": "failed", "error": "LiteLLM SDK inference failed (RateLimitError, HTTP 429).",
+        "output": None, "elapsed_seconds": 1, "metrics": {"details": {"http_status": 429}},
+    }
+    app = AppTest.from_string("from frontend.views.reasoning_test import render\nrender()")
+    app.session_state["role"] = "admin"
+    app.session_state["reasoning_test_results"] = [result]
+    app.run()
+    assert not app.exception
+    assert any("rate limits or quota" in i.value for i in app.info)
+    assert any("Pass 2 only" in i.value for i in app.info)
+    assert not any("Revalidate" in b.label or "Save session" in b.label for b in app.button)
+    app.run()
+    assert not app.exception

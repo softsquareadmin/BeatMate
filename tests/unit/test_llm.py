@@ -267,3 +267,120 @@ def test_failed_request_retains_effort_without_credentials(sdk_client):
     assert failed.value.metrics["details"]["reasoning_effort"] == "high"
     assert failed.value.metrics["details"]["http_status"] == 400
     assert "SECRET" not in str(failed.value) + json.dumps(failed.value.metrics)
+
+
+def test_rate_limit_error_preserves_quota_and_delay_without_raw_provider_data(sdk_client):
+    error = RuntimeError("SECRET provider key and conversation text")
+    error.status_code = 429
+    error.message = "SECRET provider key and conversation text"
+    error.body = {"error": {
+        "status": "RESOURCE_EXHAUSTED", "message": error.message,
+        "details": [
+            {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [{
+                "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier", "quotaValue": "20",
+                "description": "SECRET", "quotaDimensions": {"customer": "SECRET"},
+            }]},
+            {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "45.1s"},
+        ],
+    }}
+    error.response = SimpleNamespace(headers={"Retry-After": "10", "Authorization": "SECRET"})
+    sdk_client.sdk.error = error
+    with pytest.raises(LLMError) as failed:
+        sdk_client.complete("audio", [], EvidencePackage, 1000)
+    failure = failed.value
+    assert failure.http_status == 429
+    assert "rate limit or quota" in failure.message
+    assert "gemini/audio" in failure.message
+    assert "46 seconds" in failure.message
+    assert "audio/schema compatibility" not in failure.message
+    assert "https://aistudio.google.com/rate-limit" in failure.message
+    assert failure.metrics["details"] == {
+        "request_model": "gemini/audio", "http_status": 429, "failure_kind": "rate_limit_or_quota",
+        "retry_after_seconds": 46, "provider_status": "RESOURCE_EXHAUSTED", "quota_violations": [{
+            "quota_metric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+            "quota_id": "GenerateRequestsPerDayPerProjectPerModel-FreeTier", "quota_limit": 20,
+        }],
+    }
+    assert "SECRET" not in failure.message + json.dumps(failure.metrics)
+    assert "cost" not in failure.metrics and "input_tokens" not in failure.metrics
+    calls = [call for call in sdk_client.sdk.calls if call[0] == "completion"]
+    assert len(calls) == 1 and calls[0][1]["num_retries"] == 0
+
+
+@pytest.mark.parametrize("source", ["body", "response", "message"])
+def test_rate_limit_diagnostics_use_available_sdk_error_shape(sdk_client, source):
+    error = RuntimeError("SECRET")
+    error.status_code = 429
+    payload = {"error": {"status": "RESOURCE_EXHAUSTED", "message": "SECRET", "details": [{
+        "@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "12s",
+    }]}}
+    if source == "body":
+        error.body = json.dumps(payload)
+    elif source == "response":
+        error.response = SimpleNamespace(headers={}, json=lambda: payload)
+    else:
+        error.message = "GeminiException: " + json.dumps(payload)
+    sdk_client.sdk.error = error
+    with pytest.raises(LLMError) as failed:
+        sdk_client.complete("audio", [], EvidencePackage, 1000)
+    assert failed.value.metrics["details"]["retry_after_seconds"] == 12
+    assert "SECRET" not in failed.value.message + json.dumps(failed.value.metrics)
+
+
+def test_insufficient_quota_is_not_presented_as_waiting_a_few_seconds(sdk_client):
+    sdk_client.settings.openai_api_key = "TEST-KEY"
+    error = RuntimeError("SECRET")
+    error.status_code = 429
+    error.body = {"error": {"code": "insufficient_quota", "message": "SECRET"}}
+    error.headers = {"retry-after": "1"}
+    sdk_client.sdk.error = error
+    with pytest.raises(LLMError) as failed:
+        sdk_client.complete("text", [], EvidencePackage, 1000)
+    assert failed.value.metrics["details"]["failure_kind"] == "insufficient_quota"
+    assert "billing and usage limits" in failed.value.message
+    assert "waiting" not in failed.value.message
+    assert "aistudio" not in failed.value.message
+
+
+@pytest.mark.parametrize("delay,expected", [("3.2", 4), ("0", 0), ("-1", None), ("NaN", None), ("SECRET", None)])
+def test_retry_after_headers_are_numeric_and_do_not_leak(sdk_client, delay, expected):
+    error = RuntimeError("SECRET")
+    error.status_code = 429
+    error.headers = {"Retry-After": delay}
+    sdk_client.sdk.error = error
+    with pytest.raises(LLMError) as failed:
+        sdk_client.complete("audio", [], EvidencePackage, 1000)
+    assert failed.value.metrics["details"].get("retry_after_seconds") == expected
+    assert "SECRET" not in failed.value.message + json.dumps(failed.value.metrics)
+
+
+def test_malformed_rate_limit_metadata_keeps_original_failure(sdk_client):
+    error = RuntimeError("SECRET")
+    error.status_code = 429
+    error.body = {"error": {"details": [None, "SECRET", {"@type": "unknown", "message": "SECRET"}]}}
+    error.message = "not json SECRET {bad data}"
+    sdk_client.sdk.error = error
+    with pytest.raises(LLMError) as failed:
+        sdk_client.complete("audio", [], EvidencePackage, 1000)
+    assert failed.value.http_status == 429
+    assert failed.value.metrics["details"]["failure_kind"] == "rate_limit_or_quota"
+    assert "SECRET" not in failed.value.message + json.dumps(failed.value.metrics)
+
+
+def test_gemini_monthly_project_spend_cap_has_specific_guidance(sdk_client):
+    error = RuntimeError("SECRET")
+    error.status_code = 429
+    error.body = {"error": {
+        "code": 429, "status": "RESOURCE_EXHAUSTED",
+        "message": "Your project has exceeded its monthly spending cap. SECRET",
+    }}
+    sdk_client.sdk.error = error
+    with pytest.raises(LLMError) as failed:
+        sdk_client.complete("audio", [], EvidencePackage, 1000)
+    assert failed.value.metrics["details"]["failure_kind"] == "project_spend_cap"
+    assert "monthly spending cap" in failed.value.message
+    assert "https://aistudio.google.com/spend" in failed.value.message
+    assert "even if the billing account has credits" in failed.value.message
+    assert "Retry after the limit resets" not in failed.value.message
+    assert "SECRET" not in failed.value.message + json.dumps(failed.value.metrics)

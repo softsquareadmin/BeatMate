@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from backend.app.ai.validation.business import normalized, pack_key
 from backend.app.ai.validation.results import overall_score
+from backend.app.services.report_highlights import enrich_report_sections
 
 LABELS = {
     "verbal_order_commitment": "Order agreed",
@@ -316,7 +317,7 @@ def build_business_report(config, result, knowledge, policy):
         "competition": "Competitor & market intelligence",
         "performance": "Performance",
     }
-    return {
+    presentation = {
         "schema_version": "2.0",
         "presentation_version": policy.get("presentation_version", 1),
         "analysis_policy_version": policy["version"],
@@ -392,3 +393,4 @@ def build_business_report(config, result, knowledge, policy):
         "coverage": data["coverage"],
         "limitations": data["limitations"],
     }
+    return enrich_report_sections(presentation, data)
