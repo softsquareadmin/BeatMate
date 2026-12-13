@@ -325,14 +325,10 @@ def render(data, params, revision):
                     if not d["product_actions"]:
                         st.info("No product insights meet the minimum conversation sample in this period.")
                     for index, row in enumerate(d["product_actions"]):
-                        st.markdown(
+                        ui.insight_card(
                             f'<div class="bm-product-insight {row["type"]}"><span class="bm-product-action">{escape(row["action"])}</span><strong>{escape(row["title"])}</strong><p>{escape(row["description"])}</p><p>{escape(row["recommendation"])}</p></div>',
-                            unsafe_allow_html=True,
-                        )
-                        st.button(
-                            "Review " + row["product"] + " →",
                             key=f"product_insight_{index}",
-                            type="tertiary",
+                            title=row["title"],
                             on_click=open_detail,
                             args=(row["product_key"],),
                         )

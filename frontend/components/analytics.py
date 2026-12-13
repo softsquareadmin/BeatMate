@@ -28,6 +28,20 @@ COLORS = {
 }
 
 
+def insight_card(markup, *, key, title, on_click, args=()):
+    """Keep the native review button inside the insight, beside its status."""
+    with st.container(key=f"insight_review_{key}"):
+        st.markdown(f'<div class="bm-insight-review-content">{markup}</div>', unsafe_allow_html=True)
+        st.button(
+            "→",
+            key=key,
+            type="tertiary",
+            help=f"Review insight: {title}",
+            on_click=on_click,
+            args=args,
+        )
+
+
 @st.cache_data(ttl=300, max_entries=128, show_spinner=False)
 def cached(path, params, revision, organization):
     if revision.startswith("demo:"):

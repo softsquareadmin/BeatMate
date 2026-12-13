@@ -335,14 +335,10 @@ def render(data, params, revision):
                     if not d["coaching_priorities"]:
                         st.info("No coaching priorities meet the assessment threshold in this period.")
                     for index, row in enumerate(d["coaching_priorities"]):
-                        st.markdown(
+                        ui.insight_card(
                             f'<div class="bm-sales-coaching"><span class="bm-sales-priority">{row["priority"]}</span><strong>{escape(row["criterion"])}</strong><p>Average {row["score"]:.1f} / 10 · {row["assessments"]} assessments</p><p>{escape(row["recommendation"][:180])}</p></div>',
-                            unsafe_allow_html=True,
-                        )
-                        st.button(
-                            "Review " + row["criterion"] + " →",
                             key=f"sales_coaching_{index}",
-                            type="tertiary",
+                            title=row["criterion"],
                             on_click=request_detail,
                             args=("coaching", "", row["criterion_id"], row["rubric"]),
                         )

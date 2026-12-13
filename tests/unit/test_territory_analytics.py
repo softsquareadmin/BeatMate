@@ -130,14 +130,9 @@ def test_territory_concern_union_and_conservative_recommendations(business_analy
     assert inventory["insight_conversations"] == 6 and inventory["barrier_conversations"] == 6
     assert all(row["count"] <= row["sample"] for row in panels["regional_concerns"])
     assert len(panels["territory_actions"]) <= 3
+    assert len({row["category"] for row in panels["territory_actions"]}) == len(panels["territory_actions"])
     assert all(row["territory"] not in {"", "Limited sample"} for row in panels["territory_recommendations"])
-    promotions = [
-        row
-        for row in panels["territory_recommendations"]
-        if row["territory"] == "Region Gamma" and row["mode"] == "concerns"
-    ]
-    # Inventory and promotion have equal counts; the deterministic first category
-    # can be inventory. A promotion-only sample must never claim proven influence.
+    # Promotional interest must never be presented as proven influence.
     raw["retailer_insights"] = [
         row for row in raw["retailer_insights"] if row["item"]["category"] == "promotional_influence"
     ]
@@ -153,6 +148,49 @@ def test_territory_concern_union_and_conservative_recommendations(business_analy
             row["commercial_assessable"] = 0
     panels, _ = t.panels(conversations, raw)
     assert not any(row["territory"] == "Region Alpha" for row in panels["regional_concerns"])
+
+
+def test_territory_insights_choose_distinct_issues_and_strongest_support(business_analysis):
+    conversations, raw = territory_fixture(business_analysis)
+    for row in raw["products"]:
+        item = row["item"]
+        item["outcome"] = "accepted" if item["product_id"] in {"P1", "P3"} else "rejected"
+        visit = int(row["session_id"].rsplit("-", 1)[1])
+        item["purchase_barriers"] = []
+        if item["outcome"] == "rejected":
+            if row["territory"] == "Region Delta" or visit < 5:
+                item["purchase_barriers"].append("Existing stock")
+            if row["territory"] == "Region Beta":
+                item["purchase_barriers"].append("Competitor lower price")
+    for row in raw["retailer_insights"]:
+        visit = int(row["session_id"].rsplit("-", 1)[1])
+        row["item"]["category"] = (
+            "customer_demand"
+            if row["territory"] == "Region Gamma" and row["item"]["insight_id"] == "RI2" and visit < 5
+            else "inventory"
+        )
+    panels, _ = t.panels(conversations, raw)
+    actions = panels["territory_actions"]
+    assert [(row["category"], row["territory"]) for row in actions] == [
+        ("pricing", "Region Beta"), ("inventory", "Region Delta"), ("demand", "Region Gamma")
+    ]
+    assert actions[1]["signal_rate"] == 100
+    assert len({row["recommendation"] for row in actions}) == 3
+    # The runner-up recurring topic is still available even when inventory is more frequent.
+    demand = next(row for row in actions if row["category"] == "demand")
+    assert "5 of 6" in demand["description"]
+    assert len([row for row in panels["territory_recommendations"] if row["category"] == "inventory"]) > 3
+    assert t.panels(list(reversed(conversations)), {key: list(reversed(rows)) for key, rows in raw.items()})[0]["territory_actions"] == actions
+
+    # A single supported issue produces one card rather than repeated regional versions.
+    for row in raw["products"]:
+        row["item"]["purchase_barriers"] = [
+            barrier for barrier in row["item"]["purchase_barriers"] if barrier == "Existing stock"
+        ]
+    for row in raw["retailer_insights"]:
+        row["item"]["category"] = "inventory"
+    panels, _ = t.panels(conversations, raw)
+    assert [row["category"] for row in panels["territory_actions"]] == ["inventory"]
 
 
 def test_no_regional_comparison_from_unknown_or_insufficient_data(business_analysis):

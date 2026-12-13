@@ -1,3 +1,6 @@
+from copy import deepcopy
+
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from backend.app.schemas.analytics import AnalyticsFilters
@@ -63,6 +66,79 @@ def test_retailer_missing_identities_and_unknown_denominators(business_analysis)
     assert metrics["switching_opportunities"].value is None
 
 
+def test_retailer_territory_rankings_keep_outcomes_scoped_and_samples_supported(business_analysis):
+    _, raw = retailer_fixture(business_analysis)
+    visits, products = [], []
+
+    def retailer(key, territory, committed, accepted, sample=10, known=10, one_product_visit=False, unknown=False):
+        visits.append(
+            conversation(
+                store="Shared Shop" if key in {"A", "B"} else key,
+                address=f"Road {key}", store_key=key, territory=territory,
+                n=sample, known=known, committed=committed,
+            )
+        )
+        for index in range(sample):
+            row = deepcopy(raw["products"][0])
+            row.update(
+                store_key=key, territory=territory, run_id=f"{territory}-{key}-{index}",
+                session_id=f"{territory}-{key}" if one_product_visit else f"{territory}-{key}-{index}",
+            )
+            row["item"]["outcome"] = "unknown" if unknown else "accepted" if index < accepted else "rejected"
+            products.append(row)
+
+    for index, key in enumerate("ABCDEF"):
+        retailer(key, "Chennai", index * 2, 10 - index * 2)
+    retailer("A", "Salem", 10, 0)
+    retailer("Small sample", "Chennai", 0, 0, sample=3, known=3)
+    retailer("One visit", "Chennai", 0, 0, known=0, one_product_visit=True)
+    retailer("Missing outcomes", "Chennai", 0, 0, known=0, unknown=True)
+    retailer("Unknown", "Chennai", 10, 10)
+    retailer("Missing territory", "Unknown", 10, 10)
+    f = AnalyticsFilters(start="2026-12-01", end="2026-12-07")
+    panels, _ = a.retailer_panels(f, visits, {"products": products * 2})
+    groups = {(r["territory"], r["metric"]): r for r in panels["retailer_territory_rankings"]}
+    assert set(groups) == {("Chennai", "commitment"), ("Chennai", "acceptance"), ("Salem", "commitment"), ("Salem", "acceptance")}
+    commitment = groups["Chennai", "commitment"]
+    assert commitment["eligible"] == 6 and commitment["excluded"] == 3
+    assert [r["key"] for r in commitment["top"]] == ["F", "E"]
+    assert [r["key"] for r in commitment["bottom"]] == ["A", "B"]
+    assert [r["commitment"] for r in commitment["bottom"]] == [0, 20]
+    acceptance = groups["Chennai", "acceptance"]
+    assert acceptance["eligible"] == 6
+    assert [r["key"] for r in acceptance["top"]] == ["A", "B"]
+    assert [r["key"] for r in acceptance["bottom"]] == ["F", "E"]
+    assert all(r["acceptance_sample"] == 10 for r in acceptance["top"])
+    assert groups["Salem", "commitment"]["top"][0]["commitment"] == 100
+    assert groups["Salem", "acceptance"]["top"][0]["acceptance"] == 0
+    assert groups["Salem", "commitment"]["bottom"] == []
+    assert "retailer_followups" not in panels
+    scoped, _ = a.retailer_panels(
+        f, [r for r in visits if r["territory"] == "Salem"],
+        {"products": [r for r in products if r["territory"] == "Salem"]},
+    )
+    assert {r["territory"] for r in scoped["retailer_territory_rankings"]} == {"Salem"}
+    panels, _ = a.retailer_panels(f, [], {})
+    assert panels["retailer_territory_rankings"] == []
+
+
+@pytest.mark.parametrize("size", [1, 2, 3, 4, 5])
+def test_retailer_territory_rankings_do_not_repeat_stores_when_rates_tie(size):
+    visits = [
+        conversation(store=f"Store {index}", store_key=str(index), territory="Chennai", n=10, known=10, committed=5)
+        for index in range(size)
+    ]
+    group = a.retailer_territory_rankings(visits, [])[0]
+    assert group["eligible"] == size
+    assert group["all_tied"] is (size > 1)
+    top = {r["key"] for r in group["top"]}
+    bottom = {r["key"] for r in group["bottom"]}
+    assert not top.intersection(bottom)
+    assert len(top | bottom) == min(size, 4)
+    assert len(top) <= 2 and len(bottom) <= 2
+    assert a.retailer_territory_rankings(list(reversed(visits)), [])[0] == group
+
+
 def test_retailer_zero_vs_missing_trends_and_promotion_interest(business_analysis):
     conversations, raw = retailer_fixture(business_analysis)
     f = AnalyticsFilters(start="2026-12-01", end="2026-12-07")
@@ -101,6 +177,11 @@ def test_retailer_main_summary_and_individual_profile(business_analysis, monkeyp
     from frontend.services import api
 
     conversations, raw = retailer_fixture(business_analysis)
+    for row in conversations:
+        row["territory"] = "Chennai"
+    for rows in raw.values():
+        for row in rows:
+            row["territory"] = "Chennai"
     calls = []
 
     def get(path, params=None, **kwargs):
@@ -136,13 +217,25 @@ def test_retailer_main_summary_and_individual_profile(business_analysis, monkeyp
     assert not app.dataframe
     assert not app.text_input
     assert not app.number_input
-    assert not app.expander
-    assert len(app.multiselect(key="retailer:trend_categories").value) == 2
-    app.button(key="retailer_name_0").click().run(timeout=30)
+    assert len(app.expander) == 1
+    markup = "\n".join(element.value for element in app.markdown)
+    assert "Retailer Performance by Territory" in markup
+    assert "Retailer Follow-up Planner" not in markup
+    assert "Lowest-performing Retailers" not in markup
+    assert "Retailer Concern Trends" not in markup
+    assert not app.multiselect
+    assert "bm-retailer-rank-heading" not in markup
+    assert app.selectbox(key="retailer:territory_metric").label == "Rank by"
+    assert app.selectbox(key="retailer:territory_metric").value == "Commitment"
+    app.selectbox(key="retailer:territory_metric").set_value("Acceptance").run(timeout=30)
+    assert not app.exception
+    assert app.button(key="retailer_rank_acceptance_0_top_0").label == "→"
+    app.button(key="retailer_rank_acceptance_0_top_0").click().run(timeout=30)
     assert not app.exception
     assert len(app.get("dialog")) == 1
     assert any(
         path == "/analytics/sessions" and params.get("store") == "Shared Shop | East Road"
+        and params.get("territory") == "Chennai"
         for path, params in calls
     )
     ui.cached.clear()

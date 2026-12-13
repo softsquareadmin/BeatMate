@@ -53,8 +53,51 @@ def test_scheme_metrics_grain_and_supported_gaps(business_analysis):
     assert panels["scheme_ranked"][0]["influence"] == 100
     assert all(r["assessed"] == 20 for r in panels["scheme_trend"])
     assert all(r["rate"] == 50 for r in panels["scheme_trend"])
-    assert len(panels["scheme_actions"]) == 3
+    assert [r["action"] for r in panels["scheme_actions"]] == ["Improve"]
+    assert {r["action"] for r in panels["scheme_recommendations"]} == {
+        "Improve", "Maintain", "Prioritize", "Focus"
+    }
     assert any(r["name"] == "Approved missed offer" for r in panels["scheme_choices"])
+
+
+def test_scheme_actions_show_lowest_influence_before_limiting(business_analysis):
+    conversations, raw = scheme_fixture(business_analysis)
+    template = raw["schemes"][0]
+    records = []
+    for name, influenced, sample in (
+        ("Weak", 3, 10),
+        ("Weaker", 1, 10),
+        ("Weakest", 0, 10),
+        ("Third weakest", 2, 10),
+        ("Strong", 10, 10),
+        ("At threshold", 4, 10),
+        ("Insufficient sample", 0, 3),
+    ):
+        for index in range(sample):
+            row = deepcopy(template)
+            row.update(run_id=f"{name}-{index}", session_id=f"{name}-{index}")
+            row["item"].update(
+                catalogue_scheme_id=name,
+                scheme_name=name,
+                purchase_influence="scheme_driven_conversion" if index < influenced else "regular_purchase",
+            )
+            records.append(row)
+    raw["schemes"] = records
+    f = AnalyticsFilters(start="2026-12-01", end="2026-12-07")
+    panels, _ = a.scheme_panels(f, conversations, raw)
+    assert [r["scheme_name"] for r in panels["scheme_actions"]] == [
+        "Weakest", "Weaker", "Third weakest"
+    ]
+    assert [r["influence"] for r in panels["scheme_actions"]] == [0, 10, 20]
+    assert all(r["count"] == 10 and r["conversations"] == 10 for r in panels["scheme_actions"])
+    assert panels["scheme_ranked"][0]["name"] == "Strong"
+    assert {r["scheme_name"] for r in panels["scheme_recommendations"]} == {
+        "Strong", "Weak", "Weaker", "Weakest", "Third weakest", "Promotional communication"
+    }
+    raw["schemes"] = [r for r in records if r["item"]["scheme_name"] == "Strong"]
+    panels, _ = a.scheme_panels(f, conversations, raw)
+    assert any(r["action"] == "Maintain" for r in panels["scheme_actions"])
+    assert not any(r["action"] == "Improve" for r in panels["scheme_actions"])
 
 
 def test_scheme_unknowns_and_missing_information(business_analysis):
@@ -136,7 +179,19 @@ def test_scheme_ui_summary_and_gap_drilldown(business_analysis, monkeypatch):
     assert not app.text_input
     assert not app.number_input
     assert not app.expander
+    markup = "\n".join(element.value for element in app.markdown)
+    assert "Lowest-performing Schemes" in markup
+    assert "Lowest influence first" in markup
+    assert "bm-scheme-insight-low" in markup
+    assert "Low influence" in markup
+    assert "<b>0.0%</b>" in markup
+    assert "Review promotional attractiveness and the stored retailer feedback." not in markup
+    assert app.button(key="scheme_insight_0").label == "→"
     assert not any(p.startswith("/analytics/details/") for p, _ in calls)
+    app.button(key="scheme_insight_0").click().run(timeout=30)
+    assert not app.exception
+    assert len(app.get("dialog")) == 1
+    assert any(path == "/analytics/schemes" and params.get("scheme") for path, params in calls)
     app.button(key="scheme_view_gaps").click().run(timeout=30)
     assert not app.exception
     assert len(app.get("dialog")) == 1

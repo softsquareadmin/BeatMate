@@ -903,6 +903,8 @@ def scheme_panels(filters, conversations, topics):
                 "description": f"{row['influence']:.1f}% influence across {int(row['influence_sample'])} assessed scheme records in {row['conversations']} conversations.",
                 "recommendation": recommendation,
                 "count": row["influence_sample"],
+                "influence": row["influence"],
+                "conversations": row["conversations"],
             }
         )
     if len(missed) >= minimum and len({r["session_id"] for r in missed}) >= minimum:
@@ -934,6 +936,11 @@ def scheme_panels(filters, conversations, topics):
             },
         )
 
+    low_performers = sorted(
+        [row for row in actions if row["action"] == "Improve"],
+        key=lambda row: (row["influence"], -row["count"], row["scheme_name"]),
+    )
+
     def comparison(dimension):
         output = []
         for value, members in group(rows, lambda r: r[dimension]).items():
@@ -960,7 +967,7 @@ def scheme_panels(filters, conversations, topics):
         "scheme_ranked": ranked,
         "scheme_trend": trend,
         "communication_gaps": gaps,
-        "scheme_actions": actions[:3],
+        "scheme_actions": (low_performers or actions)[:3],
         "scheme_recommendations": actions,
         "scheme_people": comparison("salesperson"),
         "scheme_territories": comparison("territory"),
@@ -971,6 +978,61 @@ def scheme_panels(filters, conversations, topics):
         "scheme_influence_details": distribution(rows, "purchase_influence"),
         "scheme_accuracy_details": distribution(rows, "accuracy"),
     }, result_metrics
+
+
+def retailer_territory_rankings(conversations, products):
+    """Compare store outcomes within each territory, with disjoint top/bottom groups."""
+    from backend.app.services.competitor_analytics import unique
+    from backend.app.services.territory_analytics import identity
+
+    minimum = policy()["minimum_sample"]
+    product_groups = group(unique(products, "product_id"), lambda row: (identity(row["territory"]), row["store_key"]))
+    stores = group(
+        [row for row in conversations if identity(row["territory"])],
+        lambda row: (identity(row["territory"]), row["store_key"]),
+    )
+    territories = defaultdict(list)
+    for (territory, store), visits in stores.items():
+        members = product_groups.get((territory, store), [])
+        metrics = totals(visits, {"products": members})
+        known_product_visits = {
+            row["session_id"] for row in members
+            if row["item"].get("outcome") in {"accepted", "rejected", "deferred", "discussed_only"}
+        }
+        territories[territory].append({
+            "key": store,
+            "name": visits[0]["store"],
+            "address": visits[0].get("address", ""),
+            "territory": territory,
+            "conversations": sum(row["n"] for row in visits),
+            "commitment": metrics["commitment"].value,
+            "commitment_sample": metrics["commitment"].denominator,
+            "acceptance": metrics["acceptance"].value,
+            "acceptance_sample": metrics["acceptance"].denominator,
+            "acceptance_conversations": len(known_product_visits),
+        })
+    output = []
+    for territory, rows in sorted(territories.items()):
+        for metric in ("commitment", "acceptance"):
+            ranked = sorted(
+                [row for row in rows if row[metric] is not None
+                 and (row[f"{metric}_sample"] or 0) >= minimum
+                 and (metric != "acceptance" or row["acceptance_conversations"] >= minimum)],
+                key=lambda row: (-row[metric], -row[f"{metric}_sample"], row["name"], row["address"], row["key"]),
+            )
+            ranked = [{**row, "rank": index + 1} for index, row in enumerate(ranked)]
+            top_count = min(2, (len(ranked) + 1) // 2)
+            remaining = ranked[top_count:]
+            output.append({
+                "territory": territory,
+                "metric": metric,
+                "eligible": len(ranked),
+                "excluded": len(rows) - len(ranked),
+                "top": ranked[:top_count],
+                "bottom": remaining[-2:][::-1],
+                "all_tied": len(ranked) > 1 and ranked[0][metric] == ranked[-1][metric],
+            })
+    return output
 
 
 def retailer_panels(filters, conversations, topics):
@@ -1065,6 +1127,7 @@ def retailer_panels(filters, conversations, topics):
             }
         )
     performance.sort(key=lambda r: (-r["conversations"], r["name"], r["address"]))
+
     actions = []
     switches = {r["session_id"] for r in stated_switches}
     if len(switches) >= minimum:
@@ -1143,6 +1206,7 @@ def retailer_panels(filters, conversations, topics):
         "retailer_priorities": categories,
         "retailer_trends": trends,
         "retailer_performance": performance,
+        "retailer_territory_rankings": retailer_territory_rankings(identified, topics.get("products", [])),
         "retailer_actions": actions[:3],
         "retailer_recommendations": actions,
         "retailer_context": [

@@ -300,14 +300,10 @@ def action_cards(rows):
             "No regional recommendations meet the evidence threshold for identified territories in this period."
         )
     for index, row in enumerate(rows):
-        st.markdown(
+        ui.insight_card(
             f'<div class="bm-territory-insight"><span class="bm-territory-action">{escape(row["action"])}</span><strong>{escape(row["title"])}</strong><p>{escape(row["description"])}</p><p>{escape(row["recommendation"])}</p></div>',
-            unsafe_allow_html=True,
-        )
-        st.button(
-            "Review territory evidence →",
             key=f"territory_action_{index}",
-            type="tertiary",
+            title=row["title"],
             on_click=open_detail,
             args=(row["territory"], "", row["mode"]),
         )

@@ -353,22 +353,42 @@ def render(data, params, revision):
                         args=("", "gaps"),
                     )
                 else:
+                    low_performers = any(row["action"] == "Improve" for row in d["scheme_actions"])
+                    threshold = d["scheme_policy"][0]["low_influence"]
                     heading(
-                        "Scheme Insights & Actions",
-                        "Key takeaways and recommended management actions",
+                        "Lowest-performing Schemes" if low_performers else "Scheme Insights & Actions",
+                        f"Lowest influence first · Below {threshold:g}% reported purchase influence"
+                        if low_performers
+                        else "Key takeaways and recommended management actions",
                         "bulb",
                     )
                     if not d["scheme_actions"]:
                         st.info("No scheme insights meet the evidence threshold in this period.")
                     for index, row in enumerate(d["scheme_actions"]):
-                        st.markdown(
-                            f'<div class="bm-scheme-insight"><span class="bm-scheme-action">{escape(row["action"])}</span><strong>{escape(row["title"])}</strong><p>{escape(row["description"])}</p><p>{escape(row["recommendation"])}</p></div>',
-                            unsafe_allow_html=True,
-                        )
-                        st.button(
-                            "Review insight →",
+                        if row["action"] == "Improve":
+                            influence = row["influence"]
+                            markup = (
+                                '<div class="bm-scheme-insight bm-scheme-insight-low">'
+                                '<div class="bm-scheme-low-header">'
+                                f'<span class="bm-scheme-rank">#{index + 1}'
+                                f'{" · Lowest influence" if index == 0 else ""}</span>'
+                                '<span class="bm-scheme-low-badge">Low influence</span></div>'
+                                f'<strong>{escape(row["scheme_name"])}</strong>'
+                                '<div class="bm-scheme-low-metric">'
+                                f'<b>{influence:.1f}%</b><span>reported purchase influence</span></div>'
+                                '<div class="bm-scheme-influence-track" aria-hidden="true">'
+                                f'<span style="width:{max(0, min(100, influence)):.1f}%"></span></div>'
+                                f'<p>{row["count"]:g} assessed records across '
+                                f'{row["conversations"]} conversations</p></div>'
+                            )
+                        else:
+                            markup = (
+                                f'<div class="bm-scheme-insight"><span class="bm-scheme-action">{escape(row["action"])}</span><strong>{escape(row["title"])}</strong><p>{escape(row["description"])}</p><p>{escape(row["recommendation"])}</p></div>'
+                            )
+                        ui.insight_card(
+                            markup,
                             key=f"scheme_insight_{index}",
-                            type="tertiary",
+                            title=row["title"],
                             on_click=open_detail,
                             args=(row["scheme"], "gaps" if row["gap"] else "performance", row["gap"]),
                         )

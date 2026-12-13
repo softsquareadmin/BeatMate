@@ -45,6 +45,17 @@ CATEGORIES = {
     "switching_condition": "switching",
     "other": "other",
 }
+CONCERN_ACTIONS = {
+    "pricing": "Review recorded price comparisons using comparable packs and approved commercial terms.",
+    "profitability": "Review retailer margin concerns against approved commercial terms.",
+    "inventory": "Review recorded stock positions before proposing replenishment quantities.",
+    "demand": "Review retailer-stated customer needs and use them to guide the next product proposal.",
+    "promotion": "Review promotional preferences and scheme evidence. Promotional interest alone does not prove purchase influence.",
+    "supply": "Review recorded delivery and availability concerns and plan the relevant follow-up.",
+    "credit": "Review recorded credit and payment concerns against approved terms.",
+    "brand": "Review stated brand preferences and their reasons before adjusting the product proposal.",
+    "switching": "Review retailer-stated switching conditions against approved offers; stated conditions are not confirmed conversions.",
+}
 
 
 def identity(value):
@@ -222,6 +233,9 @@ def panels(conversations, topics, previous_conversations=(), previous=None):
                     "action": "Prioritize",
                     "mode": "products",
                     "priority": 0,
+                    "category": "acceptance",
+                    "signal_rate": 100 - acceptance,
+                    "sample": product_sample,
                 }
             )
         for category in ("pricing", "inventory"):
@@ -238,6 +252,9 @@ def panels(conversations, topics, previous_conversations=(), previous=None):
                         "action": "Address",
                         "mode": "barriers",
                         "priority": 1,
+                        "category": category,
+                        "signal_rate": a.ratio(count, sample),
+                        "sample": sample,
                     }
                 )
         if (
@@ -254,27 +271,33 @@ def panels(conversations, topics, previous_conversations=(), previous=None):
                     "action": "Maintain",
                     "mode": "products",
                     "priority": 2,
+                    "category": "acceptance",
+                    "signal_rate": acceptance,
+                    "sample": product_sample,
                 }
             )
         recurring = sorted(
             ((key, len(ids)) for key, ids in insight_ids.items() if len(ids) >= minimum),
             key=lambda r: (-r[1], r[0]),
         )
-        if sample >= minimum and recurring:
-            category, count = recurring[0]
-            actions.append(
-                {
-                    "territory": territory,
-                    "title": f"{CONCERNS[category]} is recurring in {territory}",
-                    "description": f"Captured in retailer findings from {count} of {sample} jointly assessable conversations ({a.ratio(count, sample):g}%).",
-                    "recommendation": "Review original retailer findings before the next commercial discussion."
-                    if category != "promotion"
-                    else "Review promotional preferences and scheme evidence. Promotional interest alone does not prove purchase influence.",
-                    "action": "Monitor",
-                    "mode": "concerns",
-                    "priority": 3,
-                }
-            )
+        if sample >= minimum:
+            for category, count in recurring:
+                actions.append(
+                    {
+                        "territory": territory,
+                        "title": f"{CONCERNS[category]} is recurring in {territory}",
+                        "description": f"Captured in retailer findings from {count} of {sample} jointly assessable conversations ({a.ratio(count, sample):g}%).",
+                        "recommendation": CONCERN_ACTIONS.get(
+                            category, "Review original retailer findings before the next commercial discussion."
+                        ),
+                        "action": "Monitor",
+                        "mode": "concerns",
+                        "priority": 3,
+                        "category": category,
+                        "signal_rate": a.ratio(count, sample),
+                        "sample": sample,
+                    }
+                )
 
     performance.sort(
         key=lambda r: (
@@ -286,20 +309,21 @@ def panels(conversations, topics, previous_conversations=(), previous=None):
         )
     )
     eligible = [r for r in performance if r["eligible"]]
-    actions.sort(key=lambda r: (r["priority"], r["territory"], r["title"]))
-    # Prefer geographic breadth for the three main-page recommendations.
+    actions.sort(key=lambda r: (r["priority"], -r["signal_rate"], -r["sample"], r["territory"], r["title"]))
+    # Show different issues, choosing the strongest supported finding for each.
     selected, seen = [], set()
     for item in actions:
-        if item["territory"] not in seen:
+        if item["category"] not in seen:
             selected.append(item)
-            seen.add(item["territory"])
-    selected += [item for item in actions if item not in selected]
+            seen.add(item["category"])
+            if len(selected) == 3:
+                break
     return {
         "territory_performance": performance,
         "territory_ranked": eligible if len(eligible) >= 2 else [],
         "territory_acceptance_matrix": cells,
         "regional_concerns": concerns,
-        "territory_actions": selected[:3],
+        "territory_actions": selected,
         "territory_recommendations": actions,
         "territory_context": [
             {

@@ -223,14 +223,10 @@ def action_cards(rows, key):
     if not rows:
         st.info("No recurring competitive signals meet the evidence threshold in this period.")
     for i, row in enumerate(rows):
-        st.markdown(
+        ui.insight_card(
             f'<div class="bm-competitor-insight"><span class="bm-competitor-action">{escape(row["action"])}</span><strong>{escape(row["title"])}</strong><p>{escape(row["description"])}</p><p>{escape(row["recommendation"])}</p></div>',
-            unsafe_allow_html=True,
-        )
-        st.button(
-            "Review evidence →",
             key=f"{key}_{i}",
-            type="tertiary",
+            title=row["title"],
             on_click=open_detail,
             args=(row["competitor"], "", row["mode"]),
         )

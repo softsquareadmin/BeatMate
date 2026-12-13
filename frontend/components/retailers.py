@@ -1,7 +1,6 @@
 """Voice-of-retailer summary with individual store intelligence in dialogs."""
 
 from collections import Counter
-from datetime import datetime
 from html import escape
 
 import plotly.graph_objects as go
@@ -11,18 +10,6 @@ from backend.app.repositories.common import organization_id
 from frontend.components import analytics as ui
 from frontend.components.overview import heading, icon, plot
 
-COLORS = {
-    "inventory": "#2168D8",
-    "promotional_influence": "#8068C5",
-    "switching_condition": "#C67645",
-    "brand_preference": "#218B93",
-    "price_sensitivity": "#CB8E2D",
-    "profitability": "#5C69B9",
-    "customer_demand": "#348EAE",
-    "supply": "#6C8A41",
-    "credit_payment": "#A56898",
-    "other": "#8C98AA",
-}
 SOURCE_LABELS = {
     "retailer_statement": "Retailer statement",
     "observation": "Observation",
@@ -30,8 +17,10 @@ SOURCE_LABELS = {
 }
 
 
-def open_detail(store="", mode="profile", concern=""):
-    st.session_state["retailer:detail"] = {"store": store, "mode": mode, "concern": concern}
+def open_detail(store="", mode="profile", concern="", territory=""):
+    st.session_state["retailer:detail"] = {
+        "store": store, "mode": mode, "concern": concern, "territory": territory
+    }
 
 
 def kpis(data):
@@ -113,72 +102,61 @@ def priorities(rows):
     st.caption("Distinct conversations per topic; one conversation can contain several topics.")
 
 
-def concern_trends(data):
-    options = {r["key"]: r["name"] for r in data["retailer_priorities"]}
-    if not options:
-        st.info("No retailer categories are available for this period.")
+def territory_performance(data, metric):
+    groups = [row for row in data["retailer_territory_rankings"] if row["metric"] == metric]
+    minimum = data["retailer_context"][0]["minimum_sample"]
+    if not groups:
+        st.info("No identified territories have retailer records in this selection.")
         return
-    key = "retailer:trend_categories"
-    defaults = list(options)[:3]
-    if key in st.session_state:
-        valid = [v for v in st.session_state[key] if v in options]
-        if valid != st.session_state[key]:
-            del st.session_state[key]
-            defaults = valid
-    selected = st.multiselect(
-        "Concern categories",
-        list(options),
-        default=defaults,
-        format_func=options.get,
-        key=key,
-        label_visibility="collapsed",
+    for index, group in enumerate(groups):
+        with st.expander(
+            f'{group["territory"]} · {group["eligible"]} qualifying '
+            f'{"retailer" if group["eligible"] == 1 else "retailers"}', expanded=index == 0
+        ):
+            if not group["eligible"]:
+                st.info(f"No retailers meet the {minimum}-observation requirement for {metric}.")
+                continue
+            if group["all_tied"]:
+                st.caption(f"All qualifying retailers have the same {metric} rate.")
+            columns = st.columns(2, gap="small")
+            for column, band in zip(columns, ("top", "bottom"), strict=True):
+                with column:
+                    rows = group[band]
+                    if not rows:
+                        st.caption("No additional retailer to compare.")
+                    for position, row in enumerate(rows):
+                        rates = []
+                        for key, title in (("commitment", "Commitment"), ("acceptance", "Acceptance")):
+                            sample = row[f"{key}_sample"] or 0
+                            valid = sample >= minimum and (key != "acceptance" or row["acceptance_conversations"] >= minimum)
+                            value = row[key] if valid else None
+                            display = "N/A" if value is None else f"{value:.1f}%"
+                            hint = f"{sample:g} {'known conversation outcomes' if key == 'commitment' else 'product discussions'}"
+                            rates.append(
+                                f'<div class="{"selected" if key == metric else ""}" title="{hint}">'
+                                f'<span>{title}</span><b>{display}</b></div>'
+                            )
+                        ui.insight_card(
+                            f'<div class="bm-retailer-insight bm-retailer-ranked {band}">'
+                            f'<span class="bm-retailer-action">#{row["rank"]}</span>'
+                            f'<strong>{escape(row["name"])}</strong>'
+                            f'<small>{escape(row["address"] or "Address not recorded")}</small>'
+                            '<div class="bm-retailer-ranked-rates">' + "".join(rates) + '</div>'
+                            f'<small>{row["conversations"]:g} conversations</small></div>',
+                            key=f"retailer_rank_{metric}_{index}_{band}_{position}",
+                            title=row["name"],
+                            on_click=open_detail,
+                            args=(row["key"], "profile", "", group["territory"]),
+                        )
+            if group["eligible"] < 4:
+                st.caption("Fewer than four qualifying retailers; each retailer appears once.")
+            if group["excluded"]:
+                subject = "retailer has" if group["excluded"] == 1 else "retailers have"
+                st.caption(f'{group["excluded"]} {subject} insufficient data for this ranking.')
+    st.caption(
+        f"Each ranked rate requires {minimum} supporting observations. Acceptance also requires "
+        f"{minimum} conversations with known product outcomes. Equal rates are ordered by sample size, then name."
     )
-    if not selected:
-        st.caption("Choose at least one category to compare.")
-        return
-    fig = go.Figure()
-    series_values = []
-    for category in selected:
-        rows = [r for r in data["retailer_trends"] if r["category"] == category]
-        if sum(r["prevalence"] is not None for r in rows) < 2:
-            continue
-        series_values.append(tuple(r["prevalence"] for r in rows))
-        style_index = list(COLORS).index(category) if category in COLORS else 0
-        fig.add_trace(
-            go.Scatter(
-                x=[r["date"] for r in rows],
-                y=[r["prevalence"] for r in rows],
-                mode="lines+markers",
-                name=options[category],
-                connectgaps=False,
-                line=dict(
-                    color=COLORS.get(category, "#347BD7"),
-                    width=2,
-                    dash=("solid", "dash", "dot", "dashdot")[style_index % 4],
-                ),
-                marker=dict(size=6, symbol=("circle", "diamond", "square", "triangle-up")[style_index % 4]),
-                customdata=[[r["count"], r["sample"]] for r in rows],
-                hovertemplate="%{x}<br>%{y:.1f}% prevalence<br>%{customdata[0]} / %{customdata[1]} assessable conversations<extra>%{fullData.name}</extra>",
-            )
-        )
-    if not fig.data:
-        st.info("At least two periods with sufficient assessable conversations are needed for a trend.")
-        return
-    dates = sorted({r["date"] for r in data["retailer_trends"]})
-    fig.update_yaxes(range=[0, 100], ticksuffix="%", gridcolor="#E5EBF4")
-    fig.update_xaxes(
-        type="category",
-        tickvals=dates,
-        ticktext=[datetime.fromisoformat(day).strftime("%d %b") for day in dates],
-    )
-    plot(fig, "retailer_concern_trends")
-    legend = "".join(
-        f'<span><i style="background:{COLORS.get(category, "#347BD7")}"></i>{escape(options[category])}</span>'
-        for category in selected
-    )
-    st.markdown('<div class="bm-retailer-legend">' + legend + "</div>", unsafe_allow_html=True)
-    if len(set(series_values)) < len(series_values):
-        st.caption("Some categories have identical measured prevalence, so their lines overlap.")
 
 
 def performance(rows):
@@ -225,8 +203,8 @@ def performance(rows):
 
 
 @st.dialog("Retailer intelligence profile", width="large")
-def details(params, revision, store="", mode="profile", concern=""):
-    query = {**params, **({"store": store} if store else {})}
+def details(params, revision, store="", mode="profile", concern="", territory=""):
+    query = {**params, **({"store": store} if store else {}), **({"territory": territory} if territory else {})}
     if concern:
         query["concern"] = concern
     data = ui.cached("/analytics/retailers", query, revision, str(organization_id()))
@@ -406,7 +384,7 @@ def details(params, revision, store="", mode="profile", concern=""):
 def render(data, params, revision):
     kpis(data)
     d = data["datasets"]
-    for kinds in (("priorities", "trends"), ("performance", "insights")):
+    for kinds in (("priorities", "territories"), ("performance", "insights")):
         columns = st.columns(2, gap="medium")
         for column, kind in zip(columns, kinds, strict=True):
             with column, st.container(border=True, key="retailer_card_" + kind):
@@ -424,13 +402,19 @@ def render(data, params, revision):
                         on_click=open_detail,
                         args=("", "insights"),
                     )
-                elif kind == "trends":
-                    heading(
-                        "Retailer Concern Trends",
-                        "Share of assessable conversations by topic over time",
-                        "bars",
-                    )
-                    concern_trends(d)
+                elif kind == "territories":
+                    with st.container(key="retailer_territory_header"):
+                        title, controls = st.columns([3, 1.2], gap="small", vertical_alignment="top")
+                        with title:
+                            heading(
+                                "Retailer Performance by Territory",
+                                "Top 2 and bottom 2 retailers within each territory",
+                                "bars",
+                            )
+                        selected = controls.selectbox(
+                            "Rank by", ["Commitment", "Acceptance"], key="retailer:territory_metric"
+                        )
+                    territory_performance(d, selected.lower())
                 elif kind == "performance":
                     heading("Retailer Performance", "Key commercial outcomes by recorded retailer", "box")
                     performance(d["retailer_performance"])
@@ -449,14 +433,10 @@ def render(data, params, revision):
                     if not d["retailer_actions"]:
                         st.info("No recurring retailer signals meet the evidence threshold in this period.")
                     for index, action in enumerate(d["retailer_actions"]):
-                        st.markdown(
+                        ui.insight_card(
                             f'<div class="bm-retailer-insight"><span class="bm-retailer-action">{escape(action["action"])}</span><strong>{escape(action["title"])}</strong><p>{escape(action["description"])}</p><p>{escape(action["recommendation"])}</p></div>',
-                            unsafe_allow_html=True,
-                        )
-                        st.button(
-                            "Review insight →",
                             key=f"retailer_insight_{index}",
-                            type="tertiary",
+                            title=action["title"],
                             on_click=open_detail,
                             args=(
                                 "",
