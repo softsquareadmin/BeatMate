@@ -177,6 +177,14 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
 [data-testid="stFileUploader"]{border:2px dashed #9DB7F5;border-radius:14px;background:#F5F8FF;padding:16px 10px}[data-testid="stFileUploaderDropzone"]{background:transparent;padding:12px}
 [data-testid="stExpander"]{border:1px solid var(--line)!important;border-radius:12px;background:#FAFBFE}[data-testid="stExpander"] summary{font-weight:var(--weight-semibold)}
 .st-key-config_tabs [role="radiogroup"]{border-bottom:1px solid var(--line);gap:4px;flex-wrap:wrap}.st-key-config_tabs label{border-bottom:3px solid transparent;padding:10px 8px;color:var(--muted);margin:0!important}.st-key-config_tabs label:has(input:checked){border-color:var(--blue);color:#0B3FCC}.st-key-config_tabs label>div:first-child{display:none}.st-key-config_tabs label p{font-size:var(--font-tab)!important;font-weight:var(--weight-medium)}
+.st-key-administration_navigation{min-width:0;max-width:100%;margin-bottom:12px}
+.st-key-administration_navigation [role="radiogroup"]{border-bottom:1px solid var(--line);gap:24px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;scrollbar-width:thin}
+.st-key-administration_navigation label{border-bottom:3px solid transparent;flex:0 0 auto;padding:12px 1px;min-height:44px;margin:0!important}
+.st-key-administration_navigation label>div:first-child{display:none}
+.st-key-administration_navigation label p{font-size:var(--font-tab)!important;font-weight:var(--weight-medium);white-space:nowrap;color:var(--muted)}
+.st-key-administration_navigation label:has(input:checked){border-color:var(--blue)}
+.st-key-administration_navigation label:has(input:checked) p{color:var(--blue);font-weight:600}
+.st-key-administration_navigation label:has(input:focus-visible){outline:2px solid var(--blue);outline-offset:-4px}
 .st-key-config_footer [data-testid="stHorizontalBlock"]{display:grid;grid-template-columns:96px 80px 112px;justify-content:end;gap:12px}
 .st-key-config_footer [data-testid="stColumn"]{width:100%!important;min-width:0!important}
 .st-key-config_footer button{min-height:44px;white-space:nowrap}

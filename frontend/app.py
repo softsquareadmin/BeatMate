@@ -11,18 +11,16 @@ import streamlit as st
 
 from frontend.components.design import apply_theme, hint, masthead, notify, title
 from frontend.services.api import APIError
-from frontend.views import analytics_dashboard as dashboard
 from frontend.views import (
+    administration,
     configurations,
     home,
     knowledge,
     live,
-    platform,
-    reasoning_test,
     recent,
     upload,
-    usage,
 )
+from frontend.views import analytics_dashboard as dashboard
 
 # Also configure direct `streamlit run` launches and already-running worker
 # threads when Streamlit reruns this entry point after a local FFmpeg install.
@@ -96,16 +94,12 @@ try:
         configurations.render()
     elif page == "Business Knowledge":
         knowledge.render()
-    elif page == "Platform Administration":
-        platform.render()
-    elif page == "Model Test":
-        reasoning_test.render()
+    elif page == "Administration":
+        administration.render()
     elif page == "Recent Sessions":
         recent.render()
     elif page in {"Analytics", "Dashboards"}:
         dashboard.render()
-    elif page == "Usage":
-        usage.render()
     else:
         title(
             "Live session" if page == "Live Session" else "Shelf photo",

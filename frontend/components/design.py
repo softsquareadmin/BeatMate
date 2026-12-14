@@ -19,12 +19,12 @@ SALES_DISABLED_NAV = {"Live Session", "Shelf Photo"}
 ADMIN_NAV = [
     "Configurations",
     "Business Knowledge",
-    "Platform Administration",
-    "Model Test",
     "Recent Sessions",
     "Analytics",
-    "Usage",
+    "Administration",
 ]
+
+ADMIN_PAGES = ["Platform Administration", "Model Test", "Usage"]
 
 
 def apply_theme():
@@ -96,6 +96,11 @@ def masthead():
 
         nav = SALES_NAV if role == "sales" else ADMIN_NAV
         current = st.session_state.get("navigation", nav[0])
+        if role == "admin" and current in ADMIN_PAGES:
+            st.session_state["administration_page"] = current
+            st.session_state.pop("administration_page_selector", None)
+            current = "Administration"
+            st.session_state.navigation = current
         if current not in nav or (role == "sales" and current in SALES_DISABLED_NAV):
             current = nav[0]
             st.session_state.navigation = current
