@@ -49,6 +49,8 @@ def test_scheme_metrics_grain_and_supported_gaps(business_analysis):
     assert metrics["scheme_accuracy"].denominator == 40
     assert metrics["scheme_influence"].value == 50
     assert metrics["scheme_influence"].denominator == 40
+    assert sum(row["discussions"] for row in panels["scheme_people"]) == 40
+    assert sum(row["influenced"] for row in panels["scheme_people"]) == 20
     assert {r["key"]: r["count"] for r in panels["communication_gaps"]} == {"missed": 20, "mismatch": 20}
     assert panels["scheme_ranked"][0]["influence"] == 100
     assert all(r["assessed"] == 20 for r in panels["scheme_trend"])
@@ -114,6 +116,8 @@ def test_scheme_unknowns_and_missing_information(business_analysis):
     assert panels["scheme_ranked"] == []
     assert panels["scheme_actions"] == []
     assert panels["communication_gaps"] == []
+    assert all(row["influenced"] == 0 and row["influence"] is None and row["accuracy"] is None
+               for row in panels["scheme_people"])
     for row in conversations:
         row["scheme_assessable"] = 0
     panels, metrics = a.scheme_panels(f, conversations, {})
@@ -148,7 +152,7 @@ def test_scheme_small_samples_comparisons_and_unmatched(business_analysis):
     assert all(r["unmatched"] for r in panels["scheme_performance"])
 
 
-def test_scheme_ui_summary_and_gap_drilldown(business_analysis, monkeypatch):
+def test_scheme_ui_summary_and_salesperson_comparison(business_analysis, monkeypatch):
     from frontend.components import analytics as ui
     from frontend.services import api
 
@@ -181,6 +185,10 @@ def test_scheme_ui_summary_and_gap_drilldown(business_analysis, monkeypatch):
     assert not app.expander
     markup = "\n".join(element.value for element in app.markdown)
     assert "Lowest-performing Schemes" in markup
+    assert "Salesperson Scheme Performance" in markup
+    assert "Scheme Communication Gaps" not in markup
+    assert 'aria-label="Salesperson Scheme Performance"' in markup
+    assert "Influenced<br>purchases" in markup
     assert "Lowest influence first" in markup
     assert "bm-scheme-insight-low" in markup
     assert "Low influence" in markup
@@ -192,8 +200,33 @@ def test_scheme_ui_summary_and_gap_drilldown(business_analysis, monkeypatch):
     assert not app.exception
     assert len(app.get("dialog")) == 1
     assert any(path == "/analytics/schemes" and params.get("scheme") for path, params in calls)
-    app.button(key="scheme_view_gaps").click().run(timeout=30)
+    app.button(key="scheme_view_salespeople").click().run(timeout=30)
     assert not app.exception
     assert len(app.get("dialog")) == 1
+    assert any(select.value == "Salesperson comparison" for select in app.selectbox if select.label == "Explore")
     assert any(p == "/analytics/details/schemes" for p, _ in calls)
     ui.cached.clear()
+
+
+def test_salesperson_scheme_table_preserves_zero_unknown_and_empty_results():
+    rows = [
+        {"name": "Unknown", "discussions": 5, "influenced": 0, "influence": None,
+         "influence_sample": 0, "accuracy": None, "accuracy_sample": 0},
+        {"name": "Zero", "discussions": 5, "influenced": 0, "influence": 0,
+         "influence_sample": 5, "accuracy": 0, "accuracy_sample": 5},
+        {"name": "Higher", "discussions": 10, "influenced": 2, "influence": 20,
+         "influence_sample": 10, "accuracy": 100, "accuracy_sample": 5},
+    ]
+    app = AppTest.from_string(
+        "from frontend.components.schemes import salesperson_performance\n"
+        "salesperson_performance(" + repr(rows) + ")"
+    ).run()
+    assert not app.exception
+    markup = " ".join(element.value for element in app.markdown)
+    assert markup.index('scope="row">Higher') < markup.index('scope="row">Zero') < markup.index('scope="row">Unknown')
+    assert '<strong>0%</strong>' in markup and '<strong>N/A</strong>' in markup
+    app = AppTest.from_string(
+        "from frontend.components.schemes import salesperson_performance\nsalesperson_performance([])"
+    ).run()
+    assert not app.exception
+    assert any("No salesperson scheme discussions" in item.value for item in app.info)

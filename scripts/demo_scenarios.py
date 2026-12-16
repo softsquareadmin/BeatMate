@@ -14,25 +14,27 @@ from backend.app.schemas.evidence import EvidencePackage
 from backend.app.schemas.knowledge import Company, Product, Scheme
 from backend.app.services.business_report import business_metrics
 from backend.app.services.defaults import default_configuration
+from scripts.demo_product_opportunities import VERSION, balance
+from scripts.demo_scheme_stories import author
 
 DEMO_END = date(2026, 12, 10)
-DEMO_VERSION = "naga-stories-v1"
+DEMO_VERSION = VERSION
 SOURCE = Path(__file__).resolve().parents[1] / "reference/demo/naga_foods.json"
 DISCLAIMER = "Synthetic demo data, not recorded conversations or verified commercial transactions."
 TERRITORY_WEIGHT = {"Chennai": 1.2, "Coimbatore": 1.15, "Madurai": 1, "Trichy": .95, "Salem": .8}
 CHANNEL_WEIGHT = {"Grocery": 1, "Supermarket": 1.25, "Mini Mart": .8, "Wholesale": 1.4}
 SKILL = {
-    "Suresh Kumar": 7.5, "Priya Rajan": 8.7, "Karthik Subramanian": 8.3, "Arun Prakash": 6.5,
-    "Senthil Kumar": 5.8, "Divya Lakshmi": 7.6, "Manikandan Ravi": 6, "Vignesh Ramesh": 6.4,
+    "Suresh Kumar": 7.5, "Praveen Raj": 8.7, "Karthik Subramanian": 8.3, "Arun Prakash": 6.5,
+    "Senthil Kumar": 5.8, "Dinesh Kumar": 7.6, "Manikandan Ravi": 6, "Vignesh Ramesh": 6.4,
 }
 # Per-criterion strengths and gaps: needs, product, scheme, value, objection, upsell, listening, close.
 SKILL_OFFSETS = {
     "Suresh Kumar": [0, .4, -.6, -.2, -.8, -.4, .8, -.2],
-    "Priya Rajan": [.4, .1, -.1, .2, 0, .1, .5, .3],
+    "Praveen Raj": [.4, .1, -.1, .2, 0, .1, .5, .3],
     "Karthik Subramanian": [.2, .7, .3, .3, .1, 0, .4, .1],
     "Arun Prakash": [-.3, .2, -1.6, -.4, -1, -.2, .6, -.8],
     "Senthil Kumar": [-.5, .4, -.6, -1.2, -1.8, -.7, .3, -1],
-    "Divya Lakshmi": [.2, .2, -.2, 0, -.5, -.3, .8, .6],
+    "Dinesh Kumar": [.2, .2, -.2, 0, -.5, -.3, .8, .6],
     "Manikandan Ravi": [.1, .5, -.4, -.3, -1.3, -.2, .7, -1],
     "Vignesh Ramesh": [-1, .1, -.6, -.5, -1.1, -.7, .6, -.6],
 }
@@ -57,9 +59,9 @@ COMPETES = {
     "Rice Flour": ["Anil", "Aachi"], "Roasted Rava": ["Anil"],
 }
 STORIES = [
-    "Chennai: Priya leads needs-based selling; Upma Semiya acceptance improves after November demonstrations.",
+    "Chennai: Praveen leads needs-based selling; Upma Semiya acceptance improves after November demonstrations.",
     "Coimbatore: Karthik sustains staple acceptance; Arun needs more accurate scheme explanations.",
-    "Madurai: Aachi price comparisons constrain flour orders; Divya is stronger at follow-up than Senthil.",
+    "Madurai: Aachi price comparisons constrain flour orders; Dinesh is stronger at follow-up than Senthil.",
     "Trichy: Manikandan improves objection handling and order confirmation after mid-November coaching.",
     "Salem: inventory accumulation reduces acceptance over time; Elite/Britannia rusk preferences recur.",
     "Rava/Maida are reliable staples; Ragi Flour and Kolo Chips attract discussion but convert poorly.",
@@ -105,7 +107,7 @@ def barrier(territory, product, channel, rng):
     return rng.choice([
         ("customer_demand", "Customer demand is insufficient for a larger order."),
         ("brand_preference", "Customers prefer an established competing brand."),
-        ("supply", "Retailer asks for a reliable delivery schedule before ordering."),
+        ("brand_preference", "Retailer prefers established brands because customers recognize and trust them."),
     ])
 
 
@@ -181,7 +183,7 @@ def make_visit(number, store, rep, day, progress, products, schemes, config):
                                 "reported_margin": None, "promotions": None},
                                 "preference_reasons": ["Lower reported purchase price" if comparable else "Existing brand preference"],
                                 "information_source": "retailer_reported"})
-            resolved = rng.random() < (.8 if rep == "Priya Rajan" else .2 + .65 * progress
+            resolved = rng.random() < (.8 if rep == "Praveen Raj" else .2 + .65 * progress
                                        if territory == "Trichy" else .3)
             objections.append({"objection_id": f"CO{len(objections)+1}", "competitor_id": cid, "product_id": pid,
                                "objection": f"Retailer cites {brand} pricing or existing brand preference.",
@@ -216,11 +218,11 @@ def make_visit(number, store, rep, day, progress, products, schemes, config):
     else:
         outcome = "no_order_discussed"
     if competitors and number % 3 == 0:
-        insights.append({"insight_id": f"RI{len(insights)+1}", "category": "switching_condition",
-                         "title": "Comparable pricing could support a trial",
-                         "description": "Retailer would consider a trial if equivalent-pack pricing and delivery are clarified.",
+        insights.append({"insight_id": f"RI{len(insights)+1}", "category": "promotional_influence",
+                         "title": "Retailer requests offers and promotions",
+                         "description": "Retailer asks about discounts, free stock or bundle offers before deciding on a trial; no promotional purchase influence is established.",
                          "related_product_ids": [competitors[0]["own_product_id"]], "finding_type": "retailer_statement"})
-        dialogue.append(("retailer", "I could consider a small trial if the comparable price and delivery work."))
+        dialogue.append(("retailer", "What discounts, free stock or bundle offers are available for a small trial? I have not decided yet."))
     opportunities = []
     promoted = {pid for s in explained + missed for pid in s["product_ids"]}
     upsell = next((p for p in accepted if p["product_id"] not in promoted), None)
@@ -390,9 +392,9 @@ def dataset(end=DEMO_END, count=300):
             number += 1
     visits.sort(key=lambda v: (v["recording_date"], v["session_id"]))
     config_data = config.model_dump(mode="json")
-    return {"version": DEMO_VERSION, "disclaimer": DISCLAIMER, "start_date": str(start), "end_date": str(end),
+    return author(balance({"version": DEMO_VERSION, "disclaimer": DISCLAIMER, "start_date": str(start), "end_date": str(end),
             "configuration_id": identifier("configuration"), "configuration": config_data,
             "rubric": hashlib.md5(json.dumps(config_data["criteria"], sort_keys=True).encode()).hexdigest(),
             "company": company, "products": products, "schemes": schemes,
             "stores": stores, "representatives": SOURCE_DATA["representatives"],
-            "competitors": SOURCE_DATA["competitors"], "stories": STORIES, "visits": visits}
+            "competitors": SOURCE_DATA["competitors"], "stories": list(STORIES), "visits": visits}))

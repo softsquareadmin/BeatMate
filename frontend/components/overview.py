@@ -29,6 +29,13 @@ PATHS = {
     "trophy": '<path d="M7 2h10v7a5 5 0 0 1-10 0ZM7 5H2v3a5 5 0 0 0 5 5M17 5h5v3a5 5 0 0 1-5 5M12 14v7M7 22h10"/>',
 }
 
+OPPORTUNITY_TYPES = {
+    "Address purchase barriers": (0, "red", "Frequently discussed; acceptance below target"),
+    "Needs attention": (1, "amber", "Low reach and acceptance"),
+    "Expand reach": (2, "blue", "Accepted often; rarely discussed"),
+    "Strong performer": (3, "green", "High reach and acceptance"),
+}
+
 
 def icon(name):
     return f'<span class="bm-exec-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{PATHS[name]}</svg></span>'
@@ -107,25 +114,18 @@ def product_opportunity_rows(products, settings=None):
     settings = settings or policy()
     frequency_threshold = settings.get("frequency_threshold", settings.get("product_matrix_frequency_percent", 50))
     acceptance_threshold = settings.get("acceptance_threshold", settings.get("product_high_performing_percent", 80))
-    minimum = settings["minimum_sample"]
-    labels = {
-        "Improve conversion": (0, "red", "Frequently discussed; low acceptance"),
-        "Needs attention": (1, "amber", "Low reach and acceptance"),
-        "Expand reach": (2, "blue", "Accepted often; rarely discussed"),
-        "Strong performer": (3, "green", "High reach and acceptance"),
-        "Limited data": (4, "neutral", "More evidence needed"),
-    }
     result = []
     for product in products:
         frequency, acceptance = product["frequency"], product["acceptance"]
-        if (frequency is None or acceptance is None or not product["sufficient"]
-                or product["discussed"] - product["unknown"] < minimum):
-            opportunity = "Limited data"
+        if frequency is None or acceptance is None:
+            opportunity = "Needs attention"
         elif frequency >= frequency_threshold:
-            opportunity = "Strong performer" if acceptance >= acceptance_threshold else "Improve conversion"
+            opportunity = "Strong performer" if acceptance >= acceptance_threshold else "Address purchase barriers"
         else:
             opportunity = "Expand reach" if acceptance >= acceptance_threshold else "Needs attention"
-        priority, tone, explanation = labels[opportunity]
+        priority, tone, explanation = OPPORTUNITY_TYPES[opportunity]
+        if frequency is None or acceptance is None:
+            explanation = "Review missing discussion or acceptance results"
         result.append({**product, "opportunity": opportunity, "opportunity_priority": priority,
                        "opportunity_tone": tone, "opportunity_explanation": explanation})
     return sorted(result, key=lambda row: (
@@ -139,8 +139,24 @@ def product_opportunity_rows(products, settings=None):
 def product_opportunities(rows, *, on_select=None, key_prefix="overview", settings=None):
     settings = settings or policy()
     rows = product_opportunity_rows(rows, settings)
+    with st.container(key=key_prefix + "_opportunity_header"):
+        title, controls = st.columns([3, 2], vertical_alignment="center")
+        with title:
+            heading("Product Opportunities", "", "box")
+        opportunity = controls.selectbox(
+            "Opportunity type", ["All opportunities", *OPPORTUNITY_TYPES],
+            key=key_prefix + "_opportunity_type", label_visibility="collapsed",
+        )
+        st.caption("Where to focus next, with products needing action first")
     if not rows:
         st.info("No assessable product discussions in this period.")
+        return
+    total = len(rows)
+    if opportunity != "All opportunities":
+        rows = [row for row in rows if row["opportunity"] == opportunity]
+    if not rows:
+        st.info("No products match this opportunity type. Select another type or All opportunities.")
+        st.caption(f"0 of {total} products")
         return
 
     def percent(value):
@@ -173,12 +189,6 @@ def product_opportunities(rows, *, on_select=None, key_prefix="overview", settin
                     args=(row["key"],) if on_select else ("products", {"product": row["key"]}),
                     width="stretch",
                 )
-    st.caption(
-        f"{len(rows)} products. Click a row to open product intelligence. "
-        f"High frequency: {settings.get('frequency_threshold', settings.get('product_matrix_frequency_percent', 50)):g}% or more; "
-        f"high acceptance: {settings.get('acceptance_threshold', settings.get('product_high_performing_percent', 80)):g}% or more. "
-        f"Action labels need {settings['minimum_sample']} conversations and known outcomes."
-    )
 
 
 def product_outcome_heatmap(rows, outcome):
@@ -197,8 +207,11 @@ def product_outcome_heatmap(rows, outcome):
             row = cells[(product, territory)]
             values.append(row["rate"])
             rate = f"{row['rate']:.1f}".removesuffix(".0") if row["rate"] is not None else None
-            labels.append(f"{rate}%<br>{row['count']}/{row['discussed']}" if rate is not None else "")
-            details.append([escape(row["name"]), row["count"], row["discussed"]])
+            labels.append(f"{rate}%" if rate is not None else "")
+            details.append([escape(row["name"]), row["count"], row["discussed"],
+                            row["overall_count"], row["overall_rank"],
+                            *[row["outcomes"][name] for name in
+                              ("accepted", "rejected", "deferred", "discussed_only", "unknown")]])
         z.append(values)
         text.append(labels)
         customdata.append(details)
@@ -213,7 +226,13 @@ def product_outcome_heatmap(rows, outcome):
         colorbar=dict(orientation="h", thickness=9, len=1, x=0.5, xanchor="center", y=-0.06,
                       yanchor="top", tickvals=[0, 50, 100], ticksuffix="%", outlinewidth=0),
         hovertemplate="%{customdata[0]}<br>%{x}<br>%{z:.1f}% " + outcome
-                      + "<br>%{customdata[1]} of %{customdata[2]} discussions<extra></extra>",
+                      + "<br>%{customdata[1]} of %{customdata[2]} discussions"
+                      + "<br>Overall rank #%{customdata[4]}: %{customdata[3]} " + outcome
+                      + " across selected territories"
+                      + "<br><br>Outcomes in this territory:"
+                      + "<br>Accepted: %{customdata[5]} · Rejected: %{customdata[6]}"
+                      + "<br>Deferred: %{customdata[7]} · Discussed only: %{customdata[8]}"
+                      + "<br>Unknown: %{customdata[9]}<extra></extra>",
     ))
     for row in rows:
         if row["rate"] is None:
@@ -235,10 +254,6 @@ def product_outcome_heatmap(rows, outcome):
     with st.container(key="overview_heatmap_" + outcome):
         st.plotly_chart(fig, width="stretch", key="overview_" + outcome + "_heatmap",
                         config={"displayModeBar": False, "responsive": True})
-    tone = "green" if accepted else "red"
-    st.caption(f"Demo data · Darker {tone} = higher {outcome} rate. Cells show % and count/discussions. "
-               "— = no discussions. Rates include unknown outcomes in the denominator."
-               + (f" * Fewer than {policy()['minimum_sample']} demo conversations." if limited else ""))
 
 
 def retailer_bars(rows):
@@ -260,7 +275,6 @@ def retailer_bars(rows):
     fig.update_xaxes(visible=False, range=[0, max(r["conversations"] for r in rows) * 1.2])
     fig.update_yaxes(tickfont_size=12)
     plot(fig, "overview_retailer_plot")
-    st.caption("Count of conversations containing each category; categories can overlap.")
 
 
 def threat_matrix(rows):
@@ -293,7 +307,6 @@ def threat_matrix(rows):
     fig.update_xaxes(side="top")
     fig.update_yaxes(autorange="reversed")
     plot(fig, "overview_threat_plot")
-    st.caption("Fewer mentions ░ ▒ ▓ More mentions · Blank cells have no linked observation.")
 
 
 def skill_bars(rows):
@@ -316,7 +329,6 @@ def skill_bars(rows):
             f'<div class="bm-exec-skill" title="{row["assessments"]} assessments"><span>{escape(row["name"])}</span><div class="bm-exec-track"><i style="width:{score * 10}%;background:{color}"></i></div><b>{score:.1f} / 10</b></div>'
         )
     st.markdown('<div class="bm-exec-skills">' + "".join(html) + "</div>", unsafe_allow_html=True)
-    st.caption("Compatible scoring definitions only. Grey bars: limited sample; hover for assessment counts.")
 
 
 def render(data, params=None):
@@ -353,7 +365,7 @@ def render(data, params=None):
     from backend.app.services.demo_analytics import request
     from frontend.components.analytics import cached
 
-    demo_revision = request("/analytics/version")["version"] + ":product-territory-outcomes-v1"
+    demo_revision = request("/analytics/version")["version"] + ":product-territory-outcomes-v2"
     heatmaps = cached("/analytics/product-outcomes", params or data["period"], demo_revision, "demo")
     d = data["datasets"]
     for pair in (("accepted", "rejected"), ("product", "retailer"), ("threat", "skills")):
@@ -362,15 +374,12 @@ def render(data, params=None):
             with column, st.container(border=True, key="overview_card_" + kind):
                 if kind in {"accepted", "rejected"}:
                     heading(
-                        "Most Accepted Products" if kind == "accepted" else "Most Rejected Products",
-                        f"Demo data · Top 6 products by {kind} count", "box",
+                        "Most Accepted Products Overall" if kind == "accepted" else "Most Rejected Products Overall",
+                        f"Demo data · Top 6 by total {kind} count across selected territories", "box",
                     )
                     product_outcome_heatmap(heatmaps[kind], kind)
                     continue
                 elif kind == "product":
-                    heading(
-                        "Product Opportunities", "Where to focus next, with products needing action first", "box"
-                    )
                     product_opportunities(d.get("product_matrix", d.get("product_opportunities", [])))
                     target = "products"
                 elif kind == "retailer":

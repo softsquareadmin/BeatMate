@@ -696,12 +696,20 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
 
 /* Scheme intelligence: summary cards and original evidence in dialogs. */
 [class*="st-key-scheme_card_"]{background:#fff!important;border-color:#D8E3F5!important;border-radius:14px!important;min-height:455px;gap:9px!important;min-width:0}
-:is(.st-key-scheme_card_gaps,.st-key-scheme_card_insights){min-height:535px}
+:is(.st-key-scheme_card_salespeople,.st-key-scheme_card_insights){min-height:535px}
 [class*="st-key-scheme_card_"]>.stElementContainer:last-child:has([data-testid="stButton"]){margin-top:auto}
 [class*="st-key-scheme_card_"] [data-testid="stPlotlyChart"]{background:transparent!important;border:0!important}
 [class*="st-key-scheme_card_"] button[kind="tertiary"]{background:transparent!important;border:0!important;box-shadow:none!important;color:var(--blue);padding:0!important;font-size:12px;min-height:30px}
 .bm-scheme-latest{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted)}
 .bm-scheme-latest strong{font-size:21px;color:var(--blue)}.bm-scheme-latest small{font-size:10px}
+.bm-scheme-people-table{max-width:100%;max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.bm-scheme-people-table table{width:100%;min-width:510px;border-collapse:separate;border-spacing:0;font-size:11px;line-height:1.5;color:var(--ink)}
+.bm-scheme-people-table th,.bm-scheme-people-table td{padding:12px 9px;text-align:right;border:0;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+.bm-scheme-people-table thead th{position:sticky;top:0;background:#F5F7FB;color:var(--muted);font-size:10px;font-weight:600;z-index:1}
+.bm-scheme-people-table th:first-child{text-align:left;white-space:normal;min-width:145px;font-weight:600}
+.bm-scheme-people-table tbody tr:last-child th,.bm-scheme-people-table tbody tr:last-child td{border-bottom:0}
+.bm-scheme-people-table tbody tr:hover{background:#F5F8FF}
+.bm-scheme-people-table td strong{font-weight:600;color:#1768EF}
 .bm-scheme-insight{border:1px solid #E3EAF5;border-left:3px solid #347BD7;border-radius:10px;padding:11px 13px;background:#FCFDFF}
 .bm-scheme-insight strong{display:block;font-size:13px;line-height:1.4;color:var(--navy)}
 .bm-scheme-insight p{font-size:11px!important;line-height:1.4;color:var(--muted);margin:5px 0 0}
@@ -715,7 +723,7 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
 .bm-scheme-low-metric span{font-size:11px;color:#785C3E}
 .bm-scheme-influence-track{height:5px;border-radius:4px;overflow:hidden;background:#F3E5D1;margin-top:9px}
 .bm-scheme-influence-track span{display:block;height:100%;background:#C77919;border-radius:4px}
-@media(max-width:1050px) and (min-width:701px){[class*="st-key-scheme_card_"]{min-height:510px}:is(.st-key-scheme_card_gaps,.st-key-scheme_card_insights){min-height:660px}}
+@media(max-width:1050px) and (min-width:701px){[class*="st-key-scheme_card_"]{min-height:510px}:is(.st-key-scheme_card_salespeople,.st-key-scheme_card_insights){min-height:660px}}
 @media(max-width:700px){[class*="st-key-scheme_card_"]{min-height:0}}
 
 /* Retailer intelligence: compact summaries, with identifiable store profiles. */
@@ -925,6 +933,7 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .st-key-analytics_filters [data-testid="stColumn"] { width: 100% !important; min-width: 0 !important; }
+  .st-key-analytics_filters [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 700px) {
   .st-key-analytics_page { --analytics-section-gap: 20px; --analytics-card-padding: 16px; }
@@ -963,6 +972,9 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
 
 /* Overview opportunities keep complete names and supporting counts visible. */
 :is(.st-key-overview_product_opportunities,.st-key-products_product_opportunities){max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px;gap:0!important;max-width:100%}
+:is(.st-key-overview_opportunity_header,.st-key-products_opportunity_header){gap:6px!important}
+:is(.st-key-overview_opportunity_header,.st-key-products_opportunity_header) .bm-exec-heading{margin-bottom:0;min-height:40px}
+:is(.st-key-overview_opportunity_header,.st-key-products_opportunity_header) .bm-exec-heading p{display:none}
 .bm-opportunity-grid{display:grid;grid-template-columns:minmax(140px,1.6fr) minmax(92px,1fr) minmax(92px,1fr) minmax(132px,1.35fr);min-width:520px;font-size:12px;line-height:1.5;color:var(--ink)}
 .bm-opportunity-grid > span{padding:12px 10px;min-width:0;overflow-wrap:anywhere;align-self:center}
 .bm-opportunity-grid strong{font-weight:600}.bm-opportunity-grid b{font-weight:600;font-variant-numeric:tabular-nums}

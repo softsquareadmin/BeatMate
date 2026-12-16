@@ -504,6 +504,9 @@ def test_product_heatmaps_distinguish_absent_discussions_from_zero_outcomes():
         {"product_key": "A", "territory": "North", "item": {"outcome": "accepted"}},
         {"product_key": "A", "territory": "North", "item": {"outcome": "unknown"}},
         {"product_key": "A", "territory": "South", "item": {"outcome": "rejected"}},
+        {"product_key": "A", "territory": "South", "item": {"outcome": "deferred"}},
+        {"product_key": "A", "territory": "South", "item": {"outcome": "discussed_only"}},
+        {"product_key": "A", "territory": "South", "item": {"outcome": "unknown"}},
         {"product_key": "B", "territory": "East", "item": {"outcome": "accepted"}},
     ]
     ranked = [{"key": "A", "name": "Product A", "sufficient": False}]
@@ -511,12 +514,19 @@ def test_product_heatmaps_distinguish_absent_discussions_from_zero_outcomes():
     by_territory = {row["territory"]: row for row in cells}
     assert by_territory["North"]["rate"] == 50
     assert by_territory["South"]["rate"] == 0
-    assert by_territory["South"]["discussed"] == 1
+    assert by_territory["South"]["discussed"] == 4
+    assert by_territory["South"]["outcomes"] == {
+        "accepted": 0, "rejected": 1, "deferred": 1, "discussed_only": 1, "unknown": 1,
+    }
+    assert by_territory["South"]["overall_count"] == 1
+    assert by_territory["South"]["overall_rank"] == 1
+    rejected = a.product_outcome_heatmap_cells(rows, ranked, "rejected")
+    assert next(row for row in rejected if row["territory"] == "South")["rate"] == 25
     assert by_territory["East"]["rate"] is None
     assert by_territory["East"]["discussed"] == 0
 
 
-def test_product_opportunity_rows_prioritize_actions_and_gate_small_samples(monkeypatch):
+def test_product_opportunity_rows_classify_observed_rates_without_a_limited_data_type(monkeypatch):
     from frontend.components import overview
 
     monkeypatch.setattr(overview, "policy", lambda: {
@@ -526,19 +536,24 @@ def test_product_opportunity_rows_prioritize_actions_and_gate_small_samples(monk
     def product(key, frequency, acceptance, **updates):
         return {"key": key, "name": key, "frequency": frequency, "acceptance": acceptance,
                 "sufficient": True, "conversations": 6, "sample": 10, "discussed": 10,
-                "unknown": 0, "accepted": round(acceptance / 10), **updates}
+                "unknown": 0, "accepted": round(acceptance / 10) if acceptance is not None else 0, **updates}
 
     rows = overview.product_opportunity_rows([
         product("strong", 50, 80), product("expand", 49, 80),
         product("needs", 49, 79), product("improve", 50, 79),
         product("unknown", 90, 10, unknown=6), product("small", 30, 90, sufficient=False),
-        product("missing", None, 60),
+        product("missing", None, 60), product("missing_acceptance", 90, None),
     ])
-    assert [row["opportunity"] for row in rows[:4]] == [
-        "Improve conversion", "Needs attention", "Expand reach", "Strong performer",
-    ]
-    assert all(row["opportunity"] == "Limited data" for row in rows[4:])
-    assert all(row["opportunity_tone"] == "neutral" for row in rows[4:])
+    by_key = {row["key"]: row for row in rows}
+    assert {key: row["opportunity"] for key, row in by_key.items()} == {
+        "strong": "Strong performer", "expand": "Expand reach", "needs": "Needs attention",
+        "improve": "Address purchase barriers", "unknown": "Address purchase barriers",
+        "small": "Expand reach", "missing": "Needs attention", "missing_acceptance": "Needs attention",
+    }
+    assert [r["opportunity_priority"] for r in rows] == sorted(r["opportunity_priority"] for r in rows)
+    assert by_key["missing"]["frequency"] is None
+    assert by_key["missing_acceptance"]["acceptance"] is None
+    assert "missing" in by_key["missing"]["opportunity_explanation"]
     assert overview.product_opportunity_rows([]) == []
 
 
@@ -551,8 +566,7 @@ def test_product_opportunities_show_full_names_and_open_the_selected_product(mon
     monkeypatch.setattr(overview, "navigate", lambda section, filters: selected.append((section, filters)))
     rows = [{"key": "example", "name": "Example Brand Long Product Name 500g", "frequency": 60,
              "acceptance": 40, "conversations": 6, "sample": 10, "accepted": 4, "discussed": 10,
-             "sufficient": True, "unknown": 0, "opportunity": "Improve conversion", "opportunity_tone": "red",
-             "opportunity_explanation": "Frequently discussed; low acceptance"}]
+             "sufficient": True, "unknown": 0}]
     app = AppTest.from_string(
         "from frontend.components.overview import product_opportunities\nproduct_opportunities(" + repr(rows) + ")"
     ).run()
@@ -561,10 +575,48 @@ def test_product_opportunities_show_full_names_and_open_the_selected_product(mon
     assert rows[0]["name"] in markup
     assert "60%" in markup and "40%" in markup
     assert "6/10 conversations" in markup and "4/10 discussions" in markup
+    assert "Address purchase barriers" in markup
+    assert "Limited data" not in markup and "Improve conversion" not in markup
     assert not app.get("plotly_chart")
+    app.selectbox(key="overview_opportunity_type").set_value("Strong performer").run()
+    assert not app.exception and not app.button
+    assert any("No products match this opportunity type" in item.value for item in app.info)
+    app.selectbox(key="overview_opportunity_type").set_value("Address purchase barriers").run()
     app.button(key="overview_opportunity:example").click().run()
     assert not app.exception
     assert selected[-1] == ("products", {"product": "example"})
+
+
+def test_opportunity_filter_shows_only_matching_rows_and_keeps_selection_and_empty_state():
+    from streamlit.testing.v1 import AppTest
+
+    from backend.app.services.demo_analytics import request
+    from frontend.components.overview import OPPORTUNITY_TYPES, product_opportunity_rows
+
+    app = AppTest.from_string(
+        "from backend.app.services.demo_analytics import request\n"
+        "from frontend.components.overview import product_opportunities\n"
+        "data = request('/analytics/overview', {'start':'2026-11-11','end':'2026-12-10'})\n"
+        "rows = data['datasets']['product_matrix']\n"
+        "product_opportunities(rows, key_prefix='test')\n", default_timeout=30,
+    ).run()
+    assert not app.exception
+    rows = product_opportunity_rows(request(
+        "/analytics/overview", {"start": "2026-11-11", "end": "2026-12-10"}
+    )["datasets"]["product_matrix"])
+    selector = app.selectbox(key="test_opportunity_type")
+    assert selector.options == ["All opportunities", *OPPORTUNITY_TYPES]
+    for opportunity in OPPORTUNITY_TYPES:
+        app.selectbox(key="test_opportunity_type").set_value(opportunity).run()
+        assert not app.exception
+        expected = {"test_opportunity:" + row["key"] for row in rows if row["opportunity"] == opportunity}
+        assert {button.key for button in app.button} == expected
+        if not expected:
+            assert any("No products match this opportunity type" in item.value for item in app.info)
+        app.run()
+        assert app.selectbox(key="test_opportunity_type").value == opportunity
+    app.selectbox(key="test_opportunity_type").set_value("All opportunities").run()
+    assert len(app.button) == len(rows)
 
 
 def test_overview_opportunities_render_existing_dataset_without_new_response_fields():

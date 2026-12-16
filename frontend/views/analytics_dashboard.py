@@ -47,6 +47,14 @@ def reset():
     st.session_state["analytics:data_source"] = source
 
 
+def clear_filters():
+    section = st.session_state.get("analytics:section", "Overview")
+    reset()
+    st.session_state["analytics:section"] = section
+    for key in ("overview_opportunity_type", "products_opportunity_type"):
+        st.session_state.pop(key, None)
+
+
 def change_source():
     reset()
     for key in list(st.session_state):
@@ -62,7 +70,8 @@ def filter_bar(revision):
 
         today = DEMO_END
     with st.container(key="analytics_filters"):
-        primary = st.columns([1.1, 1.1, 1.1, 0.55])
+        primary = st.columns([1.1, 1.1, 1.1, 0.55, 0.8])
+        primary[4].button("Clear filters", key="analytics_clear_filters", on_click=clear_filters, width="stretch")
         preset = primary[0].selectbox(
             "Reporting period",
             [
@@ -112,7 +121,6 @@ def filter_bar(revision):
         with primary[3].popover("Filters", use_container_width=True):
             for name in ("store", "configuration", "product", "outcome", "rubric"):
                 selector(name, st)
-            st.button("Reset filters", on_click=reset, use_container_width=True)
             if st.button("Refresh analytics", use_container_width=True):
                 ui.cached.clear()
                 st.rerun()
@@ -291,7 +299,7 @@ def render():
                     if name == "overview"
                     else revision + ":product-intelligence-opportunity-table-v2"
                     if name == "products"
-                    else revision + ":scheme-intelligence-v1"
+                    else revision + ":scheme-intelligence-v2"
                     if name == "schemes"
                     else revision + ":retailer-intelligence-v1"
                     if name == "retailers"

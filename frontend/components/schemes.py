@@ -159,33 +159,35 @@ def influence_trend(rows):
     plot(fig, "scheme_influence_trend")
 
 
-def gaps_chart(rows):
-    rows = rows[:5][::-1]
+def salesperson_performance(rows):
     if not rows:
-        st.info("No confirmed eligible misses or assessable communication mismatches were captured.")
+        st.info("No salesperson scheme discussions in this selection.")
         return
-    fig = go.Figure(
-        go.Bar(
-            x=[r["count"] for r in rows],
-            y=["Eligible scheme missed" if r["key"] == "missed" else "Terms mismatch" for r in rows],
-            orientation="h",
-            marker_color="#347BD7",
-            text=[r["count"] for r in rows],
-            textposition="outside",
-            customdata=[[r["key"], r["name"]] for r in rows],
-            hovertemplate="%{customdata[1]}: %{x} scheme records<extra></extra>",
+    rows = sorted(rows, key=lambda r: (r["influence"] is None, -(r["influence"] or 0),
+                                      -r["discussions"], r["name"].casefold()))
+
+    def percent(value):
+        return f"{value:.1f}".removesuffix(".0") + "%" if value is not None else "N/A"
+
+    body = []
+    for row in rows:
+        body.append(
+            f'<tr><th scope="row">{escape(row["name"])}</th>'
+            f'<td>{row["discussions"]}</td><td>{row["influenced"]}</td>'
+            f'<td title="Based on {row["influence_sample"]:g} discussions with known influence">'
+            f'<strong>{percent(row["influence"])}</strong></td>'
+            f'<td title="Based on {row["accuracy_sample"]:g} eligible discussions with assessable accuracy">'
+            f'{percent(row["accuracy"])}</td></tr>'
         )
-    )
-    fig.update_xaxes(visible=False, range=[0, max(r["count"] for r in rows) * 1.2])
-
-    def selected():
-        points = st.session_state["scheme_gaps_plot"]["selection"]["points"]
-        if points:
-            open_detail(mode="gaps", gap=points[0]["customdata"][0])
-
-    plot(fig, "scheme_gaps_plot", on_select=selected, selection_mode="points")
-    st.caption(
-        "Confirmed eligible misses and assessable terms mismatches only. More specific causes are not classified automatically."
+    st.markdown(
+        '<div class="bm-scheme-people-table"><table aria-label="Salesperson Scheme Performance"><thead><tr>'
+        '<th scope="col">Salesperson</th>'
+        '<th scope="col" title="Number of scheme discussions">Discussions</th>'
+        '<th scope="col" title="Scheme-driven conversions and upsells">Influenced<br>purchases</th>'
+        '<th scope="col" title="Influenced purchases divided by discussions with known influence">Influence<br>rate</th>'
+        '<th scope="col" title="Correctly communicated offers among eligible discussions with assessable accuracy">'
+        'Communication<br>accuracy</th></tr></thead><tbody>' + "".join(body) + '</tbody></table></div>',
+        unsafe_allow_html=True,
     )
 
 
@@ -248,7 +250,7 @@ def details(params, revision, scheme="", mode="performance", gap=""):
         "Territory comparison",
         "Supporting conversations",
     ]
-    view = st.selectbox("Explore", views, index=3 if gap == "missed" else 2 if mode == "gaps" else 0)
+    view = st.selectbox("Explore", views, index=4 if mode == "salespeople" else 3 if gap == "missed" else 2 if mode == "gaps" else 0)
     if view == "Purchase influence":
         ui.bars(d["scheme_influence_details"], "count", "scheme_detail_influence")
     elif view == "Communication review":
@@ -263,6 +265,7 @@ def details(params, revision, scheme="", mode="performance", gap=""):
                 {
                     "Salesperson" if view == "Salesperson comparison" else "Territory": r["name"],
                     "Discussed": r["discussions"],
+                    "Influenced purchases": r["influenced"],
                     "Influence %": r["influence"],
                     "Influence sample": r["influence_sample"],
                     "Accuracy %": r["accuracy"],
@@ -316,7 +319,7 @@ def details(params, revision, scheme="", mode="performance", gap=""):
 def render(data, params, revision):
     kpis(data)
     d = data["datasets"]
-    for kinds in (("effectiveness", "trend"), ("gaps", "insights")):
+    for kinds in (("effectiveness", "trend"), ("salespeople", "insights")):
         columns = st.columns(2, gap="medium")
         for column, kind in zip(columns, kinds, strict=True):
             with column, st.container(border=True, key="scheme_card_" + kind):
@@ -338,19 +341,19 @@ def render(data, params, revision):
                         "bars",
                     )
                     influence_trend(d["scheme_trend"])
-                elif kind == "gaps":
+                elif kind == "salespeople":
                     heading(
-                        "Scheme Communication Gaps",
-                        "Supported communication issues from conversations",
-                        "bulb",
+                        "Salesperson Scheme Performance",
+                        "Scheme discussions, purchase influence and communication accuracy",
+                        "people",
                     )
-                    gaps_chart(d["communication_gaps"])
+                    salesperson_performance(d["scheme_people"])
                     st.button(
-                        "View all communication gaps →",
-                        key="scheme_view_gaps",
+                        "View salesperson scheme details →",
+                        key="scheme_view_salespeople",
                         type="tertiary",
                         on_click=open_detail,
-                        args=("", "gaps"),
+                        args=("", "salespeople"),
                     )
                 else:
                     low_performers = any(row["action"] == "Improve" for row in d["scheme_actions"])
@@ -377,9 +380,7 @@ def render(data, params, revision):
                                 '<div class="bm-scheme-low-metric">'
                                 f'<b>{influence:.1f}%</b><span>reported purchase influence</span></div>'
                                 '<div class="bm-scheme-influence-track" aria-hidden="true">'
-                                f'<span style="width:{max(0, min(100, influence)):.1f}%"></span></div>'
-                                f'<p>{row["count"]:g} assessed records across '
-                                f'{row["conversations"]} conversations</p></div>'
+                                f'<span style="width:{max(0, min(100, influence)):.1f}%"></span></div></div>'
                             )
                         else:
                             markup = (

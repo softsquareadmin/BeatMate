@@ -269,9 +269,6 @@ def render(data, params, revision):
         for column, kind in zip(columns, kinds, strict=True):
             with column, st.container(border=True, key="product_card_" + kind):
                 if kind == "opportunities":
-                    heading(
-                        "Product Opportunities", "Where to focus next, with products needing action first", "box"
-                    )
                     product_opportunities(
                         d["product_opportunities"], on_select=open_detail, key_prefix="products",
                         settings=d["product_policy"][0],

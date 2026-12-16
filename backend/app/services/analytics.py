@@ -9,6 +9,7 @@ from pathlib import Path
 
 import yaml
 
+from backend.app.core.analysis_policy import analysis_categories
 from backend.app.repositories import analytics as repo
 from backend.app.schemas.analytics import AnalyticsResponse, Metric, Signal
 
@@ -271,11 +272,17 @@ def scheme_table(rows):
 
 def retailer_categories(rows, conversations):
     sample = sum(r["retailer_assessable"] for r in conversations)
+    labels = {
+        value["id"].removeprefix("retailer_insights."): value["label"]
+        for category in analysis_categories()
+        if category["id"] == "retailer_insights"
+        for value in category["values"]
+    }
     return sorted(
         [
             {
                 "key": key,
-                "name": label(key),
+                "name": labels.get(key, label(key)),
                 "conversations": len({r["session_id"] for r in records}),
                 "prevalence": ratio(len({r["session_id"] for r in records}), sample),
                 "sample": sample,
@@ -467,14 +474,18 @@ def product_outcome_heatmap_cells(records, ranked, outcome):
     """Product-by-territory rates; an absent discussion stays unavailable, not zero."""
     territories = sorted({row.get("territory") or "Unknown" for row in records})
     grouped = group(records, lambda row: (row["product_key"], row.get("territory") or "Unknown"))
+    totals = {key: Counter(row["item"].get("outcome", "unknown") for row in rows)
+              for key, rows in group(records, lambda row: row["product_key"]).items()}
     return [
         {"key": product["key"], "name": product["name"], "territory": territory,
-         "count": sum(row["item"].get("outcome") == outcome for row in observed),
+         "count": counts[outcome], "overall_count": totals[product["key"]][outcome], "overall_rank": rank,
          "discussed": len(observed),
-         "rate": ratio(sum(row["item"].get("outcome") == outcome for row in observed), len(observed)),
+         "rate": ratio(counts[outcome], len(observed)),
+         "outcomes": {name: counts[name] for name in ("accepted", "rejected", "deferred", "discussed_only", "unknown")},
          "sufficient": product["sufficient"]}
-        for product in ranked for territory in territories
+        for rank, product in enumerate(ranked, 1) for territory in territories
         for observed in [grouped.get((product["key"], territory), [])]
+        for counts in [Counter(row["item"].get("outcome", "unknown") for row in observed)]
     ]
 
 
@@ -949,6 +960,7 @@ def scheme_panels(filters, conversations, topics):
                 {
                     "name": value,
                     "discussions": len(members),
+                    "influenced": int(m["scheme_influence"].numerator),
                     "influence": m["scheme_influence"].value,
                     "influence_sample": m["scheme_influence"].denominator,
                     "accuracy": m["scheme_accuracy"].value,

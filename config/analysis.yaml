@@ -241,8 +241,8 @@ categories:
     definition: ''
     system: false
   - id: retailer_insights.promotional_influence
-    label: Promotional influence
-    definition: ''
+    label: Offers & Promotions
+    definition: 'Retailer interest in or concerns about discounts, free stock, bundles and trade schemes. Interest alone does not establish purchase influence.'
     system: false
   - id: retailer_insights.customer_demand
     label: Customer demand
@@ -261,8 +261,8 @@ categories:
     definition: ''
     system: false
   - id: retailer_insights.brand_preference
-    label: Brand preference
-    definition: ''
+    label: Brand Preference
+    definition: 'Retailer preference for a brand and the stated reasons, such as familiarity, trust or product quality.'
     system: false
   - id: retailer_insights.switching_condition
     label: Switching condition
