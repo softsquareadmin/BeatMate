@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 	name VARCHAR(300) NOT NULL, 
 	salesperson VARCHAR(200) NOT NULL, 
 	store VARCHAR(200) NOT NULL, 
+	outlet_type VARCHAR(20) DEFAULT 'retailer' NOT NULL,
 	address VARCHAR(1000) DEFAULT '' NOT NULL,
 	language VARCHAR(100) NOT NULL, 
 	conversation_type VARCHAR(200) NOT NULL, 

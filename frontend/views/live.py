@@ -16,5 +16,6 @@ def render():
         left.text_input("Salesperson name", value=st.session_state.get("live:salesperson", os.getenv("DISPLAY_NAME", "")),
                         key="live:salesperson", max_chars=200)
         right.text_input("Store name", key="live:store", max_chars=200)
+        st.selectbox("Outlet type", ["retailer", "wholesaler"], format_func=str.title, key="live:outlet_type")
         st.text_input("Address (optional)", key="live:address", max_chars=1000)
         hint("Live recording is reserved for a future version of BeatMate.")

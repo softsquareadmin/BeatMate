@@ -351,7 +351,10 @@ def test_product_metrics_thresholds_and_outcomes(business_analysis, monkeypatch)
     result = a.build("products", f, conversations, {"products": raw["products"]})
     assert result.metrics["distinct_products"].value == 4
     assert result.metrics["acceptance"].value == 25
-    assert result.metrics["purchase_commitments"].value == 20
+    commitment = result.metrics["purchase_commitments"]
+    assert commitment.value == 25
+    assert commitment.unit == "%" and commitment.label == "Purchase Commitment Rate"
+    assert commitment.numerator == 20 and commitment.denominator == 80
     assert result.metrics["high_performing"].value == 1
     product = result.datasets["product_opportunities"][0]
     assert (
@@ -367,7 +370,29 @@ def test_product_metrics_thresholds_and_outcomes(business_analysis, monkeypatch)
     monkeypatch.setattr(a, "policy", lambda: config)
     panels, metrics = a.product_panels(conversations, raw["products"])
     assert metrics["high_performing"].value == 0
-    assert metrics["purchase_commitments"].value == 16
+    assert metrics["purchase_commitments"].value == 20
+
+
+def test_product_commitment_rate_uses_product_records_and_compares_rates(business_analysis):
+    conversations, raw = sales_fixture(business_analysis)
+    rows = raw["products"]
+    previous = deepcopy(rows)
+    for row in previous:
+        row["item"]["order_status"] = "not_committed"
+    previous[0]["item"]["order_status"] = "verbal_commitment"
+    filters = AnalyticsFilters(start="2026-12-01", end="2026-12-07")
+    result = a.build(
+        "products", filters, conversations, {"products": rows}, conversations, {"products": previous}
+    )
+    metric = result.metrics["purchase_commitments"]
+    assert metric.value == 25 and metric.previous == 1.25 and metric.delta == 23.75
+
+    _, metrics = a.product_panels(conversations, previous[1:])
+    assert metrics["purchase_commitments"].value == 0
+    _, metrics = a.product_panels(conversations, [])
+    assert metrics["purchase_commitments"].value is None
+    _, metrics = a.product_panels([conversation(product_assessable=0)], rows)
+    assert metrics["purchase_commitments"].value is None
 
 
 def test_product_barriers_samples_and_no_fabricated_insights(business_analysis):

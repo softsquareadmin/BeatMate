@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, text
 
+from backend.app.ai.prompts.business_analysis import PROMPT_VERSION
 from backend.app.core.analysis_policy import analysis_policy
 from backend.app.core.errors import AppError
 from backend.app.core.settings import get_settings
@@ -27,6 +28,7 @@ from backend.app.repositories.common import get_demo_mode, organization_id, owne
 from backend.app.schemas.configuration import Configuration, PlatformDataSettings, PlatformSettings
 from backend.app.services.knowledge import snapshot
 from backend.app.services.media import inspect_audio
+from backend.app.services.outlets import outlet_type as normalize_outlet_type
 
 
 def platform_settings(db):
@@ -82,7 +84,8 @@ def new_run(db, session, configuration_id, allow_draft=False):
         configuration_version=version.version if version else None,
         config_snapshot=definition,
         knowledge_snapshot=snapshot(
-            db, session.recording_date.astimezone(ZoneInfo("Asia/Kolkata")).date(), session.territory
+            db, session.recording_date.astimezone(ZoneInfo("Asia/Kolkata")).date(), session.territory,
+            getattr(session, "outlet_type", "retailer"),
         ),
         settings_snapshot=settings.model_dump(exclude_none=True),
         model_alias=settings.reasoning_model,
@@ -90,7 +93,7 @@ def new_run(db, session, configuration_id, allow_draft=False):
         analysis_policy_version=policy["version"],
         analysis_policy_snapshot=policy,
         presentation_policy_version=policy["presentation_version"],
-        prompt_version="business-v4",
+        prompt_version=PROMPT_VERSION,
     )
     db.add(run)
     db.flush()
@@ -128,6 +131,7 @@ def session_payload(db, session):
 
 
 def create_upload(db, file, metadata, key):
+    metadata = {**metadata, "outlet_type": normalize_outlet_type(metadata.get("outlet_type"))}
     settings = get_settings()
     active_demo_mode = get_demo_mode(db)
     if not metadata["salesperson"].strip() or not metadata["store"].strip():
@@ -168,6 +172,7 @@ def create_upload(db, file, metadata, key):
         name=metadata["name"] or f"{metadata['store']} · {metadata['recording_date'].date()}",
         salesperson=metadata["salesperson"],
         store=metadata["store"],
+        outlet_type=metadata["outlet_type"],
         address=metadata.get("address", ""),
         language=metadata["language"],
         conversation_type=metadata["conversation_type"],

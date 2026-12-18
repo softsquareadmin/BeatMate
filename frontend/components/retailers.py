@@ -8,7 +8,7 @@ import streamlit as st
 
 from backend.app.repositories.common import organization_id
 from frontend.components import analytics as ui
-from frontend.components.overview import heading, icon, plot
+from frontend.components.overview import heading, plot
 
 SOURCE_LABELS = {
     "retailer_statement": "Retailer statement",
@@ -21,49 +21,6 @@ def open_detail(store="", mode="profile", concern="", territory=""):
     st.session_state["retailer:detail"] = {
         "store": store, "mode": mode, "concern": concern, "territory": territory
     }
-
-
-def kpis(data):
-    cards = []
-    for key, symbol in (
-        ("retailers_engaged", "people"),
-        ("retailer_records", "bulb"),
-        ("switching_opportunities", "box"),
-        ("commitment", "cart"),
-    ):
-        m = data["metrics"][key]
-        value = m["value"]
-        display = (
-            "N/A"
-            if value is None
-            else f"{value:,.1f}".removesuffix(".0") + ("%" if key == "commitment" else "")
-        )
-        hint, color = "No comparable previous period", "neutral"
-        delta, previous = m.get("delta"), m.get("previous")
-        if delta is not None:
-            hint = (
-                f"{delta:+.1f} percentage points"
-                if key == "commitment"
-                else f"{100 * delta / previous:+.0f}% vs previous period"
-                if previous
-                else "Previous period: 0"
-            )
-            color = "up" if delta > 0 else "down" if delta < 0 else "neutral"
-        if key == "commitment":
-            hint = f"{m['denominator']:g} conversations with known outcomes" + (
-                f" · {delta:+.1f} pp" if delta is not None else ""
-            )
-        if key == "switching_opportunities":
-            hint = "Retailer-stated conditions; not confirmed conversions"
-        tooltip = (
-            "Store identities use the recorded name and address; missing names are excluded."
-            if key == "retailers_engaged"
-            else "Conversation-derived intelligence, not verified transaction history."
-        )
-        cards.append(
-            f'<article class="bm-exec-kpi" title="{escape(tooltip)}">{icon(symbol)}<div><small>{escape(m["label"])}</small><strong>{display}</strong><p class="{color}">{escape(hint)}</p></div></article>'
-        )
-    st.markdown('<div class="bm-exec-kpis">' + "".join(cards) + "</div>", unsafe_allow_html=True)
 
 
 def priorities(rows):
@@ -382,7 +339,6 @@ def details(params, revision, store="", mode="profile", concern="", territory=""
 
 
 def render(data, params, revision):
-    kpis(data)
     d = data["datasets"]
     for kinds in (("priorities", "territories"), ("performance", "insights")):
         columns = st.columns(2, gap="medium")

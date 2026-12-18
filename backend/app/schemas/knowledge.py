@@ -1,4 +1,5 @@
 from datetime import date
+from uuid import UUID
 
 from pydantic import Field, model_validator
 
@@ -25,11 +26,12 @@ class Product(StrictModel):
 
 class Scheme(StrictModel):
     name: str = Field(min_length=1, max_length=200)
-    product: str = Field(default="", max_length=200)
+    product: str = Field(default="", max_length=8000)
     scheme_type: str = Field(default="", max_length=200)
     terms: str = Field(default="", max_length=16000)
     start_date: date | None = None
     end_date: date | None = None
+    outlet_type: str = Field(default="", max_length=8000)
     territory: str = Field(default="", max_length=200)
     eligibility: str = Field(default="", max_length=8000)
 
@@ -38,3 +40,7 @@ class Scheme(StrictModel):
         if self.start_date and self.end_date and self.end_date < self.start_date:
             raise ValueError("Effective end date must be on or after start date")
         return self
+
+
+class SchemeSelection(StrictModel):
+    ids: list[UUID] = Field(min_length=1, max_length=10000)

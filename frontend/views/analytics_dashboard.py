@@ -297,7 +297,7 @@ def render():
                 cache_revision = (
                     revision + ":overview-product-opportunities-v1"
                     if name == "overview"
-                    else revision + ":product-intelligence-opportunity-table-v2"
+                    else revision + ":product-intelligence-commitment-rate-v3"
                     if name == "products"
                     else revision + ":scheme-intelligence-v2"
                     if name == "schemes"

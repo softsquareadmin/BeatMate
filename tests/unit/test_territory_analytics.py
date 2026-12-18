@@ -264,6 +264,7 @@ def test_territory_main_and_all_profile_views(business_analysis, monkeypatch):
 
     monkeypatch.setattr(api, "get", get)
     ui.cached.clear()
+
     app = AppTest.from_string(
         'import streamlit as st\nst.session_state.setdefault("analytics:section","Territories")\nfrom frontend.views.analytics_dashboard import render\nrender()'
     ).run(timeout=30)
@@ -306,3 +307,93 @@ def test_territory_main_and_all_profile_views(business_analysis, monkeypatch):
         for path, params in calls
     )
     ui.cached.clear()
+
+
+def test_territory_competitor_matrix_filters_and_scopes_evidence(business_analysis, monkeypatch):
+    from frontend.components import analytics as ui
+
+    conversations, raw = territory_fixture(business_analysis)
+    for row in raw["competitors"]:
+        territory = t.identity(row["territory"])
+        row["item"]["competitor_name"] = {
+            "Region Alpha": "Alpha Rival",
+            "Region Beta": "Beta Rival",
+            "": "Unassigned Rival",
+        }.get(territory, "Regional Rival")
+    calls = []
+
+    def cached(path, params, revision, organization):
+        calls.append((path, dict(params)))
+        if path == "/analytics/sessions":
+            return dict(rows=[], total=0, page=1, page_size=25)
+        if path.startswith("/analytics/details/"):
+            return []
+
+        def included(row):
+            return (not params.get("territory") or t.identity(row["territory"]) == params["territory"]) and (
+                not params.get("territory_missing") or not t.identity(row["territory"])
+            )
+
+        visits = [row for row in conversations if included(row)]
+        scoped = {key: [row for row in rows if included(row)] for key, rows in raw.items()}
+        return a.build(
+            path.rsplit("/", 1)[-1], AnalyticsFilters(**params), visits, scoped
+        ).model_dump(mode="json")
+
+    monkeypatch.setattr(ui, "cached", cached)
+    params = {"start": "2026-12-01", "end": "2026-12-07", "salesperson": "Rep One"}
+    def app_for(query):
+        app = AppTest.from_string(
+            "import streamlit as st\n"
+            "from frontend.components.territories import render\n"
+            "render(st.session_state['data'], st.session_state['params'], 'TEST TERRITORY COMPETITORS')"
+        )
+        app.session_state["data"] = cached("/analytics/territories", query, "TEST TERRITORY COMPETITORS", "")
+        app.session_state["params"] = query
+        return app.run(timeout=30)
+
+    def matrix_header(app):
+        return next(item.value for item in app.markdown if 'class="bm-competitor-matrix-head"' in item.value)
+
+    app = app_for(params)
+    assert not app.exception
+    assert any("Competitor Presence by Territory" in item.value for item in app.markdown)
+    assert not any("Territory Insights & Actions" in item.value for item in app.markdown)
+    assert "Alpha Rival" in matrix_header(app) and "Beta Rival" in matrix_header(app)
+
+    app.selectbox(key="territory:competitor_selection").select("Region Beta").run(timeout=30)
+    assert not app.exception
+    assert "Beta Rival" in matrix_header(app) and "Alpha Rival" not in matrix_header(app)
+    query = {**params, "territory": "Region Beta", "territory_missing": False}
+    assert calls[-1] == ("/analytics/competitors", query)
+
+    app.button(key="competitor_cell_0_0").click().run(timeout=30)
+    assert not app.exception and len(app.get("dialog")) == 1
+    assert any(
+        path == "/analytics/competitors" and args.get("competitor") == "beta rival"
+        and args.get("territory") == "Region Beta" and args.get("salesperson") == "Rep One"
+        and args.get("product")
+        for path, args in calls
+    )
+    assert any(
+        path == "/analytics/details/competitors" and args.get("territory") == "Region Beta"
+        for path, args in calls
+    )
+
+    app = app_for(params)
+    app.selectbox(key="territory:competitor_selection").select("").run(timeout=30)
+    assert not app.exception
+    assert "Unassigned Rival" in matrix_header(app) and "Alpha Rival" not in matrix_header(app)
+    assert calls[-1] == ("/analytics/competitors", {**params, "territory": "", "territory_missing": True})
+    app.selectbox(key="territory:competitor_selection").select(None).run(timeout=30)
+    assert not app.exception and "Alpha Rival" in matrix_header(app)
+    assert calls[-1] == ("/analytics/competitors", params)
+
+    app.button(key="territory_view_competitors").click().run(timeout=30)
+    assert not app.exception and len(app.get("dialog")) == 1
+    assert any(select.value == "Full competitive matrix" for select in app.selectbox)
+
+    app = app_for({**params, "territory": "Region Alpha"})
+    assert not app.exception
+    assert "Alpha Rival" in matrix_header(app) and "Beta Rival" not in matrix_header(app)
+    assert "Region Beta" not in app.selectbox(key="territory:competitor_selection").options

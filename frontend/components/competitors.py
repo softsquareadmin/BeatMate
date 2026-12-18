@@ -8,7 +8,7 @@ import streamlit as st
 
 from backend.app.repositories.common import organization_id
 from frontend.components import analytics as ui
-from frontend.components.overview import heading, icon, plot
+from frontend.components.overview import heading, plot
 
 
 def open_detail(competitor="", product="", mode="profile"):
@@ -22,50 +22,6 @@ def reset_record_pages():
             del st.session_state[key]
 
 
-def kpis(metrics):
-    cards = []
-    for key, symbol in (
-        ("brands", "trophy"),
-        ("mentions", "mic"),
-        ("unresolved", "bulb"),
-        ("objection_resolution", "bars"),
-    ):
-        m = metrics[key]
-        value, delta, previous = m["value"], m.get("delta"), m.get("previous")
-        display = (
-            "N/A"
-            if value is None
-            else f"{value:,.1f}".removesuffix(".0") + ("%" if key == "objection_resolution" else "")
-        )
-        hint, color = "No comparable previous period", "neutral"
-        if delta is not None:
-            hint = (
-                f"{delta:+.1f} percentage points"
-                if key == "objection_resolution"
-                else f"{100 * delta / previous:+.0f}% vs previous period"
-                if previous
-                else "Previous period: 0"
-            )
-            # Increased competitor observations alone are neither a win nor a loss.
-            if key == "objection_resolution":
-                color = "up" if delta > 0 else "down" if delta < 0 else "neutral"
-            elif key == "unresolved":
-                color = "down" if delta > 0 else "up" if delta < 0 else "neutral"
-        tooltip = "Conversation mentions are not market share."
-        if key == "unresolved":
-            tooltip = "Unresolved objections are not confirmed lost sales."
-        if key == "objection_resolution":
-            sample = m.get("denominator") or 0
-            hint = f"{sample:g} objections with known outcomes" + (
-                f" · {delta:+.1f}\u00a0pp" if delta is not None else ""
-            )
-            tooltip = "Fully resolved / known resolution outcomes. Partial and unresolved remain in the denominator; unknown is excluded."
-        cards.append(
-            f'<article class="bm-exec-kpi" title="{escape(tooltip)}">{icon(symbol)}<div><small>{escape(m["label"])}</small><strong>{display}</strong><p class="{color}">{escape(hint)}</p></div></article>'
-        )
-    st.markdown('<div class="bm-exec-kpis">' + "".join(cards) + "</div>", unsafe_allow_html=True)
-
-
 def radar(rows):
     rows = rows[:5][::-1]
     if not rows:
@@ -77,11 +33,10 @@ def radar(rows):
             x=[r["conversations"] for r in rows],
             orientation="h",
             marker_color="#347BD7",
-            text=[
-                str(r["conversations"]) + (f" {r['delta']:+g}" if r["delta"] is not None else "")
-                for r in rows
-            ],
+            text=[str(r["conversations"]) for r in rows],
             textposition="outside",
+            textangle=0,
+            cliponaxis=False,
             customdata=[
                 [
                     r["key"],
@@ -89,12 +44,11 @@ def radar(rows):
                     r["sample"],
                     escape(", ".join(r["products"]) or "No own product linked"),
                     r["retailer_conversations"],
-                    "Unavailable" if r["previous"] is None else str(r["previous"]),
                     escape(r["name"]),
                 ]
                 for r in rows
             ],
-            hovertemplate="%{customdata[6]}<br>%{x} distinct conversations<br>Prevalence: %{customdata[1]} / %{customdata[2]} assessable conversations<br>Products: %{customdata[3]}<br>%{customdata[4]} identified-retailer conversations<br>Previous period: %{customdata[5]}<extra></extra>",
+            hovertemplate="%{customdata[5]}<br>Current period: %{x} distinct conversations<br>Prevalence: %{customdata[1]} / %{customdata[2]} assessable conversations<br>Products: %{customdata[3]}<br>%{customdata[4]} identified-retailer conversations<extra></extra>",
         )
     )
     fig.update_traces(width=0.55)
@@ -105,8 +59,8 @@ def radar(rows):
         ],
     )
     fig.update_xaxes(
-        title="Conversations",
-        range=[0, max(r["conversations"] for r in rows) * 1.4],
+        title="Conversations (current period)",
+        range=[0, max(1, max(r["conversations"] for r in rows)) * 1.15],
         gridcolor="#E5EBF4",
         dtick=1 if max(r["conversations"] for r in rows) < 6 else None,
     )
@@ -117,12 +71,10 @@ def radar(rows):
             open_detail(points[0]["customdata"][0])
 
     plot(fig, "competitor_radar_plot", on_select=selected, selection_mode="points")
-    st.caption(
-        "Distinct conversations per brand; signed changes compare the previous period. A visit can mention several brands."
-    )
+    st.caption("Distinct conversations per brand. A conversation can mention several brands.")
 
 
-def matrix(rows):
+def matrix(rows, *, on_select=open_detail):
     if not rows:
         st.info("No product–competitor associations are available for this selection.")
         return
@@ -172,7 +124,7 @@ def matrix(rows):
                         key=f"competitor_cell_{i}_{j}",
                         help=f"{title} · {name} · {cell['sample']} assessable product conversations. Open supporting intelligence.",
                         width="stretch",
-                        on_click=open_detail,
+                        on_click=on_select,
                         args=(brand, product, "pair"),
                     )
     st.markdown(
@@ -509,7 +461,6 @@ def details(params, revision, competitor="", product="", mode="profile"):
 
 
 def render(data, params, revision):
-    kpis(data["metrics"])
     d = data["datasets"]
     for kinds in (("radar", "matrix"), ("preferences", "insights")):
         for column, kind in zip(st.columns(2, gap="medium"), kinds, strict=True):

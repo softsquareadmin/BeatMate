@@ -298,23 +298,79 @@ def test_schemes_have_row_edit_and_delete_actions(ui_api, monkeypatch):
                 "name": name, "product": "Rava", "scheme_type": "Discount", "terms": "5% off",
                 "start_date": "2026-12-01", "end_date": "2026-12-31", "territory": "Chennai",
                 "eligibility": "All retailers",
+                "outlet_type": "Grocery stores",
             },
         }
         for name in ("First offer", "Second offer")
     ]
     monkeypatch.setattr(api, "get", lambda path, **kwargs: rows if path == "/knowledge/schemes" else original_get(path, **kwargs))
-    app = AppTest.from_file("frontend/app.py").run()
-    app.radio(key="navigation").set_value("Business Knowledge").run()
-    next(button for button in app.button if button.label == "Schemes & Promotions").click().run()
+    app = AppTest.from_string(
+        "from frontend.views.knowledge import catalogue\ncatalogue('schemes')", default_timeout=30
+    ).run()
     assert_clean(app)
     assert not any(widget.label == "Select record to edit or remove" for widget in app.selectbox)
     app.button(key="edit_scheme:scheme-Second offer").click().run()
     assert_clean(app)
+    assert next(widget for widget in app.text_input if widget.label == "Outlet type (blank for all)").value == "Grocery stores"
     assert next(widget for widget in app.text_input if widget.label == "Scheme name").value == "Second offer"
     app.button(key="delete_scheme:scheme-First offer").click().run()
     assert_clean(app)
     assert any("First offer" in item.value and "Delete" in item.value for item in app.markdown)
     assert any(button.label == "Delete permanently" for button in app.button)
+
+
+def test_scheme_selection_uses_any_rows_delete_for_selected_schemes(monkeypatch):
+    from frontend.views import knowledge
+
+    rows = [
+        {"id": key, "name": key.title(), "data": {"name": key.title(), "outlet_type": "Grocery stores"}}
+        for key in ("first", "second", "third")
+    ]
+    requests = []
+    monkeypatch.setattr(
+        knowledge, "delete_dialog",
+        lambda kind, row, selected_rows=None: requests.append((kind, row, selected_rows)),
+    )
+    app = AppTest.from_string(
+        "import streamlit as st\nfrom frontend.views.knowledge import catalogue_table\n"
+        "catalogue_table(st.session_state['rows'], 'schemes')"
+    )
+    app.session_state["rows"] = rows
+    app.run()
+    assert_clean(app)
+    labels = [item.value for item in app.markdown if item.value in {
+        "name", "product", "scheme_type", "terms", "start_date", "end_date", "outlet_type", "actions",
+        "territory", "eligibility",
+    }]
+    assert labels == ["name", "product", "scheme_type", "terms", "start_date", "end_date", "outlet_type", "actions"]
+    assert len(app.checkbox) == 3
+    app.checkbox(key="select_scheme:first").check().run()
+    app.checkbox(key="select_scheme:third").check().run()
+    assert not requests
+    app.button(key="delete_scheme:second").click().run()
+    assert_clean(app)
+    assert requests[-1][0] == "schemes" and requests[-1][1]["id"] == "second"
+    assert [row["id"] for row in requests[-1][2]] == ["first", "third"]
+    app.checkbox(key="select_scheme:first").uncheck().run()
+    app.checkbox(key="select_scheme:third").uncheck().run()
+    app.button(key="delete_scheme:second").click().run()
+    assert requests[-1][2] == []
+
+
+def test_scheme_bulk_deletion_requires_confirmation_and_sends_only_selected_ids(monkeypatch):
+    requests = []
+    monkeypatch.setattr(api, "post", lambda path, **kwargs: requests.append((path, kwargs["json"])))
+    app = AppTest.from_string(
+        "from frontend.views.knowledge import delete_dialog\n"
+        "delete_dialog('schemes', {'id':'second','name':'Second'}, "
+        "selected_rows=[{'id':'first','name':'First'}, {'id':'third','name':'Third'}])"
+    ).run()
+    assert_clean(app)
+    assert not requests
+    assert any("2 selected schemes" in item.value for item in app.markdown)
+    app.button[0].click().run()
+    assert_clean(app)
+    assert requests == [("/knowledge/schemes/bulk-delete", {"ids": ["first", "third"]})]
 
 
 def test_audio_test_dialog_uses_separate_upload_state_and_saves_changes(ui_api):

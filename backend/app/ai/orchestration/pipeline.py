@@ -164,6 +164,7 @@ class Pipeline:
                 "name": session.name,
                 "salesperson": session.salesperson,
                 "store": session.store,
+                "outlet_type": run.knowledge_snapshot.get("outlet_type") or session.outlet_type,
                 "address": session.address,
                 "language_hint": session.language,
                 "conversation_type": session.conversation_type,

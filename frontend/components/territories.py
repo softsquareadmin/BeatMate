@@ -7,6 +7,7 @@ import streamlit as st
 
 from backend.app.repositories.common import organization_id
 from frontend.components import analytics as ui
+from frontend.components import competitors
 from frontend.components.overview import heading, icon, plot
 
 
@@ -313,6 +314,54 @@ def load(section, query, revision):
     return ui.cached("/analytics/" + section, query, revision, str(organization_id()))
 
 
+def open_competitor_detail(competitor="", product="", mode="matrix", *, params):
+    competitors.reset_record_pages()
+    st.session_state["territory:competitor_detail"] = dict(
+        params=params, competitor=competitor, product=product, mode=mode
+    )
+
+
+def competitor_matrix(data, params, revision):
+    options = {row["key"]: row["name"] for row in data["territory_performance"]}
+    key = "territory:competitor_selection"
+    if st.session_state.get(key) not in [None, *options]:
+        st.session_state.pop(key, None)
+    with st.container(key="territory_competitor_header"):
+        title_column, filter_column = st.columns([3, 1.3], gap="small", vertical_alignment="top")
+        with title_column:
+            heading(
+                "Competitor Presence by Territory",
+                "Own products and competitor mentions by territory",
+                "trophy",
+            )
+        territory = filter_column.selectbox(
+            "Territory",
+            [None, *options],
+            format_func=lambda value: options.get(value, "All territories"),
+            key=key,
+            label_visibility="collapsed",
+            disabled=not options,
+        )
+    if not options:
+        st.info("No territory conversations are available for this selection.")
+        return
+    query = {**params}
+    if territory is not None:
+        query.update(territory=territory, territory_missing=territory == "")
+    data = load("competitors", query, revision)
+
+    def selected(competitor="", product="", mode="matrix"):
+        open_competitor_detail(competitor, product, mode, params=query)
+
+    competitors.matrix(data["datasets"]["competitive_matrix"], on_select=selected)
+    st.button(
+        "View full territory competitor matrix →",
+        key="territory_view_competitors",
+        type="tertiary",
+        on_click=selected,
+    )
+
+
 @st.dialog("Territory intelligence", width="large")
 def details(params, revision, territory=None, product="", mode="summary"):
     base = load("territories", params, revision)
@@ -603,7 +652,7 @@ def render(data, params, revision):
         st.caption(
             "Some territory labels differ only in case or spacing. They remain separate until corrected at source."
         )
-    for kinds in (("performance", "matrix"), ("concerns", "insights")):
+    for kinds in (("performance", "matrix"), ("concerns", "competitors")):
         for column, kind in zip(st.columns(2, gap="medium"), kinds, strict=True):
             with column, st.container(border=True, key="territory_card_" + kind):
                 if kind == "performance":
@@ -648,24 +697,15 @@ def render(data, params, revision):
                         args=(None, "", "concerns"),
                     )
                 else:
-                    heading(
-                        "Territory Insights & Actions",
-                        "Key takeaways and recommended regional actions",
-                        "bulb",
-                    )
-                    action_cards(d["territory_actions"])
-                    st.button(
-                        "View all territory recommendations →",
-                        key="territory_view_recommendations",
-                        type="tertiary",
-                        on_click=open_detail,
-                        args=(None, "", "recommendations"),
-                    )
+                    competitor_matrix(d, params, revision)
     pending = st.session_state.pop("territory:detail", None)
-    report = st.session_state.pop("territory:report", None)
+    competitor_pending = st.session_state.pop("territory:competitor_detail", None)
+    report = st.session_state.pop("territory:report", None) or st.session_state.pop("competitor:report", None)
     if report:
         from frontend.views.analytics_dashboard import report_dialog
 
         report_dialog(*report)
     elif pending:
         details(params, revision, **pending)
+    elif competitor_pending:
+        competitors.details(revision=revision, **competitor_pending)

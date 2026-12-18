@@ -90,6 +90,7 @@ def scheme_dialog(row=None):
             "terms": "",
             "start_date": None,
             "end_date": None,
+            "outlet_type": "",
             "territory": "",
             "eligibility": "",
         }
@@ -106,6 +107,7 @@ def scheme_dialog(row=None):
         end = c2.date_input(
             "Effective end date", date.fromisoformat(data["end_date"]) if data["end_date"] else None
         )
+        outlet_type = st.text_input("Outlet type (blank for all)", data.get("outlet_type", ""))
         territory = st.text_input("Territory (blank for all)", data["territory"])
         eligibility = st.text_area("Eligibility conditions", data["eligibility"])
         if st.form_submit_button("Save scheme", type="primary"):
@@ -116,6 +118,7 @@ def scheme_dialog(row=None):
                 "terms": terms,
                 "start_date": start.isoformat() if start else None,
                 "end_date": end.isoformat() if end else None,
+                "outlet_type": outlet_type,
                 "territory": territory,
                 "eligibility": eligibility,
             }
@@ -130,22 +133,41 @@ def scheme_dialog(row=None):
 
 
 @st.dialog("Confirm deletion")
-def delete_dialog(kind, row):
-    st.write(f"Delete **{row['name']}**? Historical knowledge snapshots remain available.")
+def delete_dialog(kind, row, selected_rows=None):
+    targets = selected_rows or [row]
+    if len(targets) == 1:
+        st.write(f"Delete **{targets[0]['name']}**? Historical knowledge snapshots remain available.")
+    else:
+        st.write(f"Delete **{len(targets)} selected schemes**? Historical knowledge snapshots remain available.")
+        for target in targets:
+            st.write("• " + target["name"])
     if st.button("Delete permanently", type="primary"):
-        api.delete(f"/knowledge/{kind}/{row['id']}")
-        success("Record deleted.")
+        try:
+            if len(targets) > 1:
+                api.post("/knowledge/schemes/bulk-delete", json={"ids": [target["id"] for target in targets]})
+            else:
+                api.delete(f"/knowledge/{kind}/{targets[0]['id']}")
+            success("Record deleted." if len(targets) == 1 else f"Deleted {len(targets)} schemes.")
+        except api.APIError as error:
+            st.error(str(error))
 
 
-@st.dialog("Import CSV")
-def import_csv_dialog(kind):
-    st.caption("Use exported column headings. List fields use | separators. Imports append rows atomically.")
-    file = st.file_uploader("CSV file", type=["csv"], key="csv:" + kind)
+@st.dialog("Import CSV or Excel")
+def import_file_dialog(kind):
+    st.caption("Use exported column headings. Excel uses the first worksheet; blank rows are skipped. Dates can be Excel dates or YYYY-MM-DD. List fields use | separators.")
+    file = st.file_uploader(
+        "CSV or Excel file", type=["csv", "xlsx"], key="knowledge_import:" + kind, max_upload_size=5
+    )
     if st.button("Import records", disabled=not file, key="import:" + kind):
         try:
+            file_format = "excel" if file.name.lower().endswith(".xlsx") else "csv"
+            mime_type = (
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                if file_format == "excel" else "text/csv"
+            )
             result = api.post(
-                f"/knowledge/{kind}/csv/import",
-                files={"file": (file.name, file.getvalue(), "text/csv")},
+                f"/knowledge/{kind}/{file_format}/import",
+                files={"file": (file.name, file.getvalue(), mime_type)},
             )
             success(f"Imported {result['imported']} records.")
         except api.APIError as error:
@@ -156,15 +178,21 @@ def catalogue_table(rows, kind):
     is_product = kind == "products"
     singular = "product" if is_product else "scheme"
     fields = ["sku", "name", "brand", "packs", "aliases"] if is_product else [
-        "name", "product", "scheme_type", "terms", "start_date", "end_date", "territory", "eligibility"
+        "name", "product", "scheme_type", "terms", "start_date", "end_date", "outlet_type"
     ]
     widths = [1, 1.4, 1.2, 1.5, 2.2, 0.55, 0.55] if is_product else [
-        1.3, 1.1, 1, 2, 1, 1, 1, 1.4, 0.55, 0.55
+        1.3, 1.1, 1, 2, 1, 1, 1.2, 0.55, 0.55, 0.55
     ]
+    action_count = 2 if is_product else 3
+    selected_rows = [] if is_product else [
+        row for row in rows if st.session_state.get("select_scheme:" + row["id"], False)
+    ]
+    if selected_rows:
+        st.caption(f"{len(selected_rows)} selected. Use any row's Delete action to delete the selected schemes.")
     with st.container(key=kind + "_table"):
         with st.container(key=kind + "_header"):
             for cell, label in zip(
-                st.columns([*widths[:-2], sum(widths[-2:])]),
+                st.columns([*widths[:-action_count], sum(widths[-action_count:])]),
                 [*fields, "actions"],
                 strict=True,
             ):
@@ -173,7 +201,7 @@ def catalogue_table(rows, kind):
             data = row["data"]
             with st.container(key=singular + "_row_" + row["id"]):
                 cells = st.columns(widths)
-                for cell, field in zip(cells[:-2], fields, strict=True):
+                for cell, field in zip(cells[:-action_count], fields, strict=True):
                     if is_product and field in ("packs", "aliases"):
                         content = " ".join(
                             '<span class="bm-product-tag">' + escape(value) + "</span>"
@@ -182,6 +210,10 @@ def catalogue_table(rows, kind):
                     else:
                         content = escape(str(data.get(field) or ""))
                     cell.markdown('<div class="bm-product-cell">' + content + "</div>", unsafe_allow_html=True)
+                if not is_product:
+                    cells[-3].checkbox(
+                        "Select " + row["name"], key="select_scheme:" + row["id"], label_visibility="collapsed"
+                    )
                 if cells[-2].button(
                     "", icon=":material/edit:", key="edit_" + singular + ":" + row["id"], help="Edit " + row["name"]
                 ):
@@ -190,9 +222,9 @@ def catalogue_table(rows, kind):
                     "",
                     icon=":material/delete:",
                     key="delete_" + singular + ":" + row["id"],
-                    help="Delete " + row["name"],
+                    help=f"Delete {len(selected_rows)} selected schemes" if selected_rows else "Delete " + row["name"],
                 ):
-                    delete_dialog(kind, row)
+                    delete_dialog(kind, row, selected_rows=selected_rows)
 
 
 def catalogue(kind):
@@ -208,9 +240,9 @@ def catalogue(kind):
         if add.button("＋ Add product" if is_product else "＋ Add scheme", type="primary"):
             (product_dialog if is_product else scheme_dialog)()
         if import_csv.button(
-            "Import CSV", icon=":material/upload:", help="Import CSV", use_container_width=True,
+            "Import CSV / Excel", icon=":material/upload:", help="Import CSV or Excel", use_container_width=True,
         ):
-            import_csv_dialog(kind)
+            import_file_dialog(kind)
         export_csv.download_button(
             "Export CSV",
             api.get(f"/knowledge/{kind}/csv/export", binary=True),
@@ -223,7 +255,7 @@ def catalogue(kind):
     if rows:
         catalogue_table(rows, kind)
     else:
-        hint("No products yet. Add a product or import a CSV." if is_product else "No records yet. Add a record or import a CSV.")
+        hint("No products yet. Add a product or import a CSV or Excel file." if is_product else "No records yet. Add a record or import a CSV or Excel file.")
 
 
 def render():

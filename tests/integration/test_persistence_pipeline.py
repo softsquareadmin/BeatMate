@@ -92,7 +92,7 @@ class TestModeLLM:
         }
 
 
-def prepare(db, config, wav_bytes, monkeypatch):
+def prepare(db, config, wav_bytes, monkeypatch, outlet_type="retailer"):
     monkeypatch.setattr(sessions, "Storage", TestModeStorage)
     row = configurations.create(db, config)
     configurations.publish(db, UUID(row["id"]) if isinstance(row["id"], str) else row["id"], 0)
@@ -101,6 +101,7 @@ def prepare(db, config, wav_bytes, monkeypatch):
         "name": "TEST MODE visit",
         "salesperson": "Test Rep",
         "store": "Test Shop",
+        "outlet_type": outlet_type,
         "language": "Tamil + English",
         "conversation_type": "In-store",
         "recording_date": utcnow(),

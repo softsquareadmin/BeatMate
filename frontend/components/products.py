@@ -37,14 +37,14 @@ def kpis(data):
         display = (
             "N/A"
             if value is None
-            else f"{value:,.1f}".removesuffix(".0") + ("%" if key == "acceptance" else "")
+            else f"{value:,.1f}".removesuffix(".0") + metric.get("unit", "")
         )
         hint, color = "No comparable previous period", "neutral"
         delta, previous = metric.get("delta"), metric.get("previous")
         if delta is not None:
             hint = (
                 f"{delta:+.1f} percentage points"
-                if key == "acceptance"
+                if metric.get("unit") == "%"
                 else f"{100 * delta / previous:+.0f}% vs previous period"
                 if previous
                 else "Previous period: 0"
@@ -55,7 +55,7 @@ def kpis(data):
             color = "neutral"
         tooltip = "Conversation-derived product records; not units sold or verified transactions."
         if key == "purchase_commitments":
-            tooltip = "Product records explicitly marked as verbal purchase commitments."
+            tooltip = "Product records with verbal purchase commitments / all discussed product records × 100. Not verified sales."
         cards.append(
             f'<article class="bm-exec-kpi" title="{tooltip}">{icon(symbol)}<div><small>{escape(metric["label"])}</small><strong>{display}</strong><p class="{color}">{escape(hint)}</p></div></article>'
         )

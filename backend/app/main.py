@@ -15,6 +15,7 @@ from backend.app.core.errors import AppError
 from backend.app.repositories import analytics as repo
 from backend.app.schemas.analytics import AnalyticsFilters, AnalyticsResponse, Section, SessionPage
 from backend.app.schemas.configuration import PlatformDataSettings
+from backend.app.schemas.knowledge import SchemeSelection
 from backend.app.services.analytics import report
 from backend.app.services.analytics_operations import operations
 
@@ -126,6 +127,7 @@ def list_sessions(db: DB):
 
 @app.post("/api/sessions", status_code=201)
 async def upload_session(request: Request, db: DB):
+    from backend.app.services.outlets import outlet_type as normalize_outlet_type
     from backend.app.services.sessions import create_upload
 
     data = await request.form()
@@ -137,6 +139,7 @@ async def upload_session(request: Request, db: DB):
         "configuration_id": UUID(data["configuration_id"]),
         "salesperson": "Test Rep" if test else data.get("salesperson", ""),
         "store": "Test Shop" if test else data.get("store", ""),
+        "outlet_type": normalize_outlet_type(data.get("outlet_type")),
         "address": data.get("address", ""),
         "recording_date": recorded,
         "consent": data.get("consent") == "true",
@@ -268,18 +271,27 @@ def export_knowledge(kind: str, db: DB):
 
 
 @app.post("/api/knowledge/{kind}/csv/import")
-async def import_knowledge(kind: str, file: UploadFile, db: DB):
+@app.post("/api/knowledge/{kind}/excel/import")
+async def import_knowledge(kind: str, file: UploadFile, db: DB, request: Request):
     from backend.app.repositories.common import organization_id
-    from backend.app.services.knowledge import CATALOGUES, parse_csv
+    from backend.app.services.knowledge import CATALOGUES, parse_csv, parse_excel
 
     if kind not in CATALOGUES:
         raise HTTPException(404, "Unknown catalogue")
     model, schema = CATALOGUES[kind]
-    rows = parse_csv(await file.read(), schema)
+    parser = parse_excel if request.url.path.endswith("/excel/import") else parse_csv
+    rows = parser(await file.read(5 * 1024 * 1024 + 1), schema)
     for row in rows:
         db.add(model(organization_id=organization_id(), name=row.name, data=row.model_dump(mode="json")))
     db.commit()
     return {"imported": len(rows)}
+
+
+@app.post("/api/knowledge/schemes/bulk-delete")
+def delete_selected_schemes(payload: SchemeSelection, db: DB):
+    from backend.app.services.knowledge import delete_schemes
+
+    return delete_schemes(db, payload)
 
 
 @app.delete("/api/knowledge/{kind}/{record_id}")

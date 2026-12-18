@@ -780,9 +780,10 @@ def product_panels(conversations, rows):
             sum(r["accepted"] for r in products),
             sum(r["discussed"] for r in products),
         ),
-        "purchase_commitments": count(
-            "Purchase Commitments",
-            sum(r["item"].get("order_status") == "verbal_commitment" for r in rows) if assessable else None,
+        "purchase_commitments": rate(
+            "Purchase Commitment Rate",
+            sum(r["item"].get("order_status") == "verbal_commitment" for r in rows) if assessable else 0,
+            len(rows) if assessable else 0,
         ),
         "high_performing": count(
             "High Performing Products",

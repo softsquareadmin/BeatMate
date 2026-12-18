@@ -34,6 +34,7 @@ def report_data(db, session_id, run_id):
                                        run.analysis_policy_snapshot, run.knowledge_snapshot)
     presentation["metadata"] = {
         "store": session.store, "salesperson": session.salesperson,
+        "outlet_type": run.knowledge_snapshot.get("outlet_type") or session.outlet_type,
         "address": session.address,
         "recording_date": session.recording_date.isoformat(),
         "duration_seconds": audio.duration_seconds if audio else None,

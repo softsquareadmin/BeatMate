@@ -73,6 +73,9 @@ def upload_controls(configurations, test_configuration=None):
             store = right.text_input(
                 "Store name", placeholder="e.g. Sri Murugan Stores", key=prefix + "store", max_chars=200
             )
+            outlet_type = st.selectbox(
+                "Outlet type", ["retailer", "wholesaler"], format_func=str.title, key=prefix + "outlet_type"
+            )
             address = st.text_input("Address (optional)", key=prefix + "address", max_chars=1000)
         with audio, st.container(key="upload_audio_" + flow):
             section("Upload audio", number=2)
@@ -99,6 +102,7 @@ def upload_controls(configurations, test_configuration=None):
                         "configuration_id": config_id,
                         "salesperson": rep,
                         "store": store,
+                        "outlet_type": outlet_type,
                         "address": address,
                         "is_test": str(bool(test_configuration)).lower(),
                         "recording_date": datetime.combine(date, time(12), tzinfo=IST).isoformat(),

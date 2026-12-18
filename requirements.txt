@@ -15,3 +15,5 @@ plotly>=6.0
 fastapi>=0.115
 uvicorn>=0.34
 python-multipart>=0.0.20
+openpyxl>=3.1.5,<4
+defusedxml>=0.7.1,<1

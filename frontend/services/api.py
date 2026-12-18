@@ -29,11 +29,12 @@ from backend.app.models.entities import (
 )
 from backend.app.repositories.common import demo_scope, organization_id, owned, row_dict
 from backend.app.schemas.configuration import Configuration, ConfigWrite, PlatformSettings
-from backend.app.schemas.knowledge import Company, Product, Scheme
+from backend.app.schemas.knowledge import Company, Product, Scheme, SchemeSelection
 from backend.app.services import configurations as config_service
 from backend.app.services import sessions as session_service
 from backend.app.services.defaults import default_configuration
-from backend.app.services.knowledge import CATALOGUES, csv_export, parse_csv
+from backend.app.services.knowledge import CATALOGUES, csv_export, delete_schemes, parse_csv, parse_excel
+from backend.app.services.outlets import outlet_type as normalize_outlet_type
 from backend.app.services.reports import export_json, export_pdf, report_data
 
 APIError = AppError
@@ -211,14 +212,18 @@ def _route_post(path, json, data, files, headers):
     if m := re.fullmatch(r"/configurations/([^/]+)/publish", path):
         with _db() as db:
             return config_service.publish(db, UUID(m[1]), json["expected_revision"])
-    if m := re.fullmatch(r"/knowledge/([^/]+)/csv/import", path):
-        return _import_csv(m[1], files)
+    if m := re.fullmatch(r"/knowledge/([^/]+)/(csv|excel)/import", path):
+        return _import_records(m[1], files, m[2])
     if path == "/knowledge/products":
         with _db() as db:
             return _add_record("products", Product.model_validate(json), db)
     if path == "/knowledge/schemes":
         with _db() as db:
             return _add_record("schemes", Scheme.model_validate(json), db)
+    if path == "/knowledge/schemes/bulk-delete":
+        selection = SchemeSelection.model_validate(json)
+        with _db() as db:
+            return delete_schemes(db, selection)
     raise AppError(f"Unknown route: POST {path}", 404)
 
 
@@ -418,6 +423,7 @@ def _upload_session(data, files, headers):
         "configuration_id": UUID(str(data["configuration_id"])),
         "salesperson": "Test Rep" if is_test else data.get("salesperson", "").strip(),
         "store": "Test Shop" if is_test else data.get("store", "").strip(),
+        "outlet_type": normalize_outlet_type(data.get("outlet_type")),
         "address": data.get("address", "").strip(),
         "recording_date": datetime.fromisoformat(data["recording_date"]),
         "consent": data.get("consent", False) in (True, "true"),
@@ -529,7 +535,7 @@ def _export_csv(kind):
         return csv_export(rows, schema)
 
 
-def _import_csv(kind, files):
+def _import_records(kind, files, file_format):
     if kind not in CATALOGUES:
         raise AppError("Unknown catalogue", 404)
     model, schema = CATALOGUES[kind]
@@ -537,7 +543,8 @@ def _import_csv(kind, files):
     content = file_entry[1] if isinstance(file_entry, tuple) else file_entry.read()
     if isinstance(content, str):
         content = content.encode()
-    records = parse_csv(content[: 5 * 1024 * 1024 + 1], schema)
+    parser = parse_excel if file_format == "excel" else parse_csv
+    records = parser(content[: 5 * 1024 * 1024 + 1], schema)
     with _db() as db:
         for record in records:
             db.add(

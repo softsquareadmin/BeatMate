@@ -60,6 +60,8 @@ def load_input(db, session_id, source_run_id=None):
     # Reuse the original context; changes in current catalogues/defaults must not
     # change the input between model comparisons.
     metadata = evidence.input_snapshot.get("metadata", {})
+    if source.knowledge_snapshot.get("outlet_type"):
+        metadata = {**metadata, "outlet_type": source.knowledge_snapshot["outlet_type"]}
     return {
         "session_id": str(session.id),
         "session_name": session.name,
@@ -188,6 +190,7 @@ def preview_report(context, output):
     metadata = context["metadata"]
     presentation["metadata"] = {
         "store": metadata.get("store", ""), "salesperson": metadata.get("salesperson", ""),
+        "outlet_type": metadata.get("outlet_type", "retailer"),
         "address": metadata.get("address", ""), "recording_date": metadata.get("recording_date"),
         "duration_seconds": metadata.get("duration_seconds"), "configuration_name": config.name,
     }
@@ -230,6 +233,10 @@ def save_result(db, result, storage_factory=Storage):
         "salesperson", "store", "address", "language", "conversation_type", "territory",
         "recording_date", "consent", "consent_recorded_at",
     )}
+    session_fields["outlet_type"] = (
+        context["knowledge"].get("outlet_type") or context["metadata"].get("outlet_type")
+        or getattr(source, "outlet_type", None) or "retailer"
+    )
     db.add(Conversation(
         id=new_id, organization_id=source.organization_id, idempotency_key=f"model-test:{test_id}",
         request_fingerprint=test_id.hex.ljust(64, "0"),

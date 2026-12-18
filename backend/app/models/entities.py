@@ -94,6 +94,7 @@ class Conversation(Identity, Base):
     name: Mapped[str] = mapped_column(String(300))
     salesperson: Mapped[str] = mapped_column(String(200))
     store: Mapped[str] = mapped_column(String(200))
+    outlet_type: Mapped[str] = mapped_column(String(20), default="retailer", server_default="retailer")
     address: Mapped[str] = mapped_column(String(1000), default="", server_default="")
     language: Mapped[str] = mapped_column(String(100))
     conversation_type: Mapped[str] = mapped_column(String(200))

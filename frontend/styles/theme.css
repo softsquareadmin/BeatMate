@@ -304,7 +304,10 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
 
 .st-key-schemes_table{overflow-x:auto}
 .st-key-schemes_table [data-testid="stHorizontalBlock"]{min-width:1040px;flex-wrap:nowrap}
-.st-key-schemes_header [data-testid="stColumn"]:last-child{position:sticky;right:0;flex:0 0 80px;background:#F5F7FB;z-index:2}
+.st-key-schemes_header [data-testid="stColumn"]:last-child{position:sticky;right:0;flex:0 0 120px;background:#F5F7FB;z-index:2}
+.st-key-schemes_table [class*="st-key-scheme_row_"] [data-testid="stColumn"]:nth-last-child(3){position:sticky;right:80px;flex:0 0 40px;background:#F0F4FC;z-index:1;border-right:0}
+.st-key-schemes_table [data-testid="stCheckbox"]{margin:auto;width:fit-content}
+.st-key-schemes_table [data-testid="stCheckbox"] label{padding:0}
 .st-key-schemes_table [class*="st-key-scheme_row_"] [data-testid="stColumn"]:nth-last-child(2){position:sticky;right:40px;flex:0 0 40px;background:#F0F4FC;z-index:1}
 .st-key-schemes_table [class*="st-key-scheme_row_"] [data-testid="stColumn"]:last-child{position:sticky;right:0;flex:0 0 40px;background:#F0F4FC;z-index:1}
 
@@ -745,10 +748,10 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
 .bm-retailer-insight strong{display:block;font-size:13px;line-height:1.4;color:var(--navy)}
 .bm-retailer-insight p{font-size:11px!important;line-height:1.4;color:var(--muted);margin:5px 0 0}
 .bm-retailer-action{float:right;margin:0 0 4px 8px;border-radius:5px;padding:3px 7px;font-size:10px;background:#E5EEFF;color:#2456A1}
-.st-key-retailer_territory_header{container-type:inline-size}
-.st-key-retailer_territory_header [data-testid="stHorizontalBlock"]{display:grid!important;grid-template-columns:minmax(0,1fr) 160px;gap:12px!important;align-items:start}
-.st-key-retailer_territory_header [data-testid="stColumn"]{width:auto!important;min-width:0!important}
-@container(max-width:480px){.st-key-retailer_territory_header [data-testid="stHorizontalBlock"]{grid-template-columns:minmax(0,1fr)}.st-key-retailer_territory_header [data-testid="stColumn"]:last-child{width:160px!important;justify-self:end}}
+:is(.st-key-retailer_territory_header,.st-key-territory_competitor_header){container-type:inline-size}
+:is(.st-key-retailer_territory_header,.st-key-territory_competitor_header) [data-testid="stHorizontalBlock"]{display:grid!important;grid-template-columns:minmax(0,1fr) 160px;gap:12px!important;align-items:start}
+:is(.st-key-retailer_territory_header,.st-key-territory_competitor_header) [data-testid="stColumn"]{width:auto!important;min-width:0!important}
+@container(max-width:480px){:is(.st-key-retailer_territory_header,.st-key-territory_competitor_header) [data-testid="stHorizontalBlock"]{grid-template-columns:minmax(0,1fr)}:is(.st-key-retailer_territory_header,.st-key-territory_competitor_header) [data-testid="stColumn"]:last-child{width:160px!important;justify-self:end}}
 .bm-retailer-ranked.top{border-left-color:#279666;background:#F8FCFA}
 .bm-retailer-ranked.bottom{border-left-color:#C75B5B;background:#FFFAFA}
 .bm-retailer-ranked.top .bm-retailer-action{background:#E0F3E8;color:#216B43}
@@ -788,7 +791,7 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
 
 /* Territory intelligence: ranked summaries and sample-aware acceptance cells. */
 [class*="st-key-territory_card_"]{background:#fff!important;border-color:#D8E3F5!important;border-radius:14px!important;min-height:490px;gap:9px!important;min-width:0}
-:is(.st-key-territory_card_concerns,.st-key-territory_card_insights){min-height:585px}
+:is(.st-key-territory_card_concerns,.st-key-territory_card_competitors){min-height:585px}
 [class*="st-key-territory_card_"]>.stElementContainer:last-child:has([data-testid="stButton"]){margin-top:auto}
 [class*="st-key-territory_card_"] [data-testid="stPlotlyChart"]{background:transparent!important;border:0!important}
 [class*="st-key-territory_card_"] button[kind="tertiary"]{background:transparent!important;border:0!important;box-shadow:none!important;color:var(--blue);padding:0!important;font-size:12px;min-height:30px}
@@ -816,7 +819,7 @@ label[data-testid="stWidgetLabel"] p{font-size:var(--font-label);font-weight:var
 .bm-territory-insight{border:1px solid #E3EAF5;border-left:3px solid #347BD7;border-radius:10px;padding:11px 13px;background:#FCFDFF}
 .bm-territory-insight strong{display:block;font-size:13px;line-height:1.4;color:var(--navy)}.bm-territory-insight p{font-size:11px!important;line-height:1.4;color:var(--muted);margin:5px 0 0}
 .bm-territory-action{float:right;margin:0 0 4px 8px;border-radius:5px;padding:3px 7px;font-size:10px;background:#E5EEFF;color:#2456A1}
-@media(max-width:1050px) and (min-width:701px){[class*="st-key-territory_card_"]{min-height:535px}:is(.st-key-territory_card_concerns,.st-key-territory_card_insights){min-height:735px}}
+@media(max-width:1050px) and (min-width:701px){[class*="st-key-territory_card_"]{min-height:535px}:is(.st-key-territory_card_concerns,.st-key-territory_card_competitors){min-height:735px}}
 @media(max-width:700px){[class*="st-key-territory_card_"]{min-height:0}}
 
 /* Shared Analytics spacing. Scope resets to this page so other views keep their layout. */
