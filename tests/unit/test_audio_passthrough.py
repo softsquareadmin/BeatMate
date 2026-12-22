@@ -18,11 +18,36 @@ def test_large_audio_bytes_are_unchanged_even_with_legacy_limits(size):
 
 @pytest.mark.parametrize("fmt", ["mp3", "wav", "m4a", "mp4", "ogg"])
 def test_native_formats_do_not_invoke_conversion(fmt, monkeypatch):
+    monkeypatch.setattr("backend.app.services.media.probe_media", lambda path: (1.0, True))
     monkeypatch.setattr(
         "backend.app.services.media.subprocess.run", lambda *a, **k: pytest.fail("No conversion")
     )
     data = b"TEST ORIGINAL"
     assert prepare_audio(data, "." + fmt, {"audio_formats": [fmt]}) == (data, fmt)
+
+
+@pytest.mark.parametrize("has_video,expected", [(False, "m4a"), (True, "mp4")])
+def test_mp4_provider_format_matches_streams_without_changing_bytes(monkeypatch, has_video, expected):
+    original = b"ORIGINAL MP4 BYTES"
+
+    def probe(path):
+        assert path.read_bytes() == original
+        return 139.52, has_video
+
+    monkeypatch.setattr("backend.app.services.media.probe_media", probe)
+    prepared, fmt = prepare_audio(original, ".mp4", {"audio_formats": ["mp4", "m4a"]})
+    assert prepared is original
+    assert fmt == expected
+
+
+@pytest.mark.parametrize("has_video,expected", [(False, "audio/mp4"), (True, "video/mp4")])
+def test_mp4_upload_mime_matches_streams(monkeypatch, has_video, expected):
+    monkeypatch.setattr("backend.app.services.media.probe_media", lambda path: (139.52, has_video))
+    monkeypatch.setattr("backend.app.services.media.mutagen.File", lambda stream: None)
+    original = b"\x00\x00\x00\x18ftypmp42" + bytes(32)
+    result = inspect_audio(io.BytesIO(original), "recording.mp4", 100000)
+    assert result["mime_type"] == expected
+    assert result["duration_seconds"] == 139.52
 
 
 def test_upload_boundary_is_still_enforced(wav_bytes):

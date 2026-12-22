@@ -43,7 +43,7 @@ GEMINI_API_KEY=YOUR_GOOGLE_API_KEY
 
 Use the direct PostgreSQL connection or Supabase session pooler on port 5432. URL-encode special characters in the database password. `ACTIVE_ORGANIZATION_ID` defaults to the seeded single organization. Frontend configuration only needs `API_BASE_URL` (default `http://127.0.0.1:8000`). It never loads provider or Supabase credentials.
 
-Install `ffprobe` (included with FFmpeg) on the backend/worker PATH for M4A/MP4 validation. MP4 must contain audio. Valid MP3/WAV/OGG can be inspected without FFmpeg. Temporary inspection files are deleted after use. Recordings are never compressed, resampled or converted before analysis.
+Install `ffprobe` (included with FFmpeg) on the backend/worker PATH for M4A/MP4 validation. MP4 must contain audio. Audio-only MP4 recordings are sent as `audio/mp4` (M4A) so providers do not attempt video processing; MP4 recordings containing video retain `video/mp4`. Valid MP3/WAV/OGG can be inspected without FFmpeg. Temporary inspection files are deleted after use. Recordings are never compressed, resampled or converted before analysis.
 
 Alternatively, place the FFmpeg executables in `.tools/ffmpeg/bin` inside the project; the worker detects them automatically without a system PATH change. On Windows this directory should contain `ffprobe.exe`. The UI and backend enforce the configured upload limit (50 MB by default). There is no additional 12 MiB cutoff or one-hour application processing limit. Native format/content checks still apply, and providers may reject recordings that exceed their own context limits.
 

@@ -28,7 +28,7 @@ def media_executable(name):
     return str(local) if local.is_file() else None
 
 
-def probe_file(path):
+def probe_media(path):
     ffprobe = media_executable("ffprobe")
     if not ffprobe:
         raise AppError(
@@ -54,9 +54,14 @@ def probe_file(path):
         data = json.loads(result.stdout)
         if result.returncode or not any(s["codec_type"] == "audio" for s in data["streams"]):
             raise ValueError()
-        return float(data["format"]["duration"])
+        duration = float(data["format"]["duration"])
+        return duration, any(s["codec_type"] == "video" for s in data["streams"])
     except (ValueError, KeyError) as error:
         raise AppError("File is corrupt, unsupported, or has no audio stream") from error
+
+
+def probe_file(path):
+    return probe_media(path)[0]
 
 
 def inspect_audio(stream, filename, max_bytes):
@@ -89,13 +94,16 @@ def inspect_audio(stream, filename, max_bytes):
         duration = float(media.info.length) if media is not None and media.info is not None else 0
     except (mutagen.MutagenError, ValueError, OSError, AttributeError):
         duration = 0
+    mime = MIMES[suffix]
     if suffix in {".mp4", ".m4a"} or duration <= 0:
         with tempfile.TemporaryDirectory(prefix="beatmate-probe-") as directory:
             path = Path(directory) / ("recording" + suffix)
             with path.open("wb") as target:
                 stream.seek(0)
                 shutil.copyfileobj(stream, target)
-            duration = probe_file(path)
+            duration, has_video = probe_media(path)
+            if suffix == ".mp4" and not has_video:
+                mime = "audio/mp4"
     if not 0 < duration < 24 * 3600:
         raise AppError("Recording duration is invalid or exceeds 24 hours")
     stream.seek(0)
@@ -103,7 +111,7 @@ def inspect_audio(stream, filename, max_bytes):
         "size_bytes": size,
         "duration_seconds": duration,
         "checksum": digest.hexdigest(),
-        "mime_type": MIMES[suffix],
+        "mime_type": mime,
         "suffix": suffix,
     }
 
@@ -111,6 +119,15 @@ def inspect_audio(stream, filename, max_bytes):
 def prepare_audio(data, suffix, model):
     """Validate native format without modifying the original recording bytes."""
     audio_format = suffix.removeprefix(".").lower()
+    if audio_format == "mp4":
+        with tempfile.TemporaryDirectory(prefix="beatmate-probe-") as directory:
+            path = Path(directory) / "recording.mp4"
+            path.write_bytes(data)
+            _, has_video = probe_media(path)
+        # Audio-only MP4 uses the same container as M4A. Label it as audio so
+        # providers do not attempt video processing; preserve the original bytes.
+        if not has_video:
+            audio_format = "m4a"
     if audio_format not in model["audio_formats"]:
         raise AppError("The selected audio model does not support this recording format. Choose a compatible model.")
     return data, audio_format
